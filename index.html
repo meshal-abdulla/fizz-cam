@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Fizz Cam</title>
+<meta name="claude:search" content="Fizz Cam is a fun selfie camera app for the phone with live face lenses like puppy ears, crowns, rainbow mouth and big eyes, plus over a hundred effects and colour filters. Take photos or hold to record video, add stickers, text and doodles, then share to WhatsApp. Similar to a Snapchat-style lens camera, works in Safari on iPhone.">
+<meta name="description" content="A fun camera with face lenses, effects and filters. Snap, decorate and share to WhatsApp.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fizz Cam">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="cam">
+  <canvas id="view"></canvas>
+  <video id="video" playsinline muted autoplay></video>
+  <div id="flash"></div>
+  <div id="countdown"></div>
+
+  <div id="top">
+    <button id="memories" class="round" aria-label="Memories"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="4"/><path d="M3 15l5-4 4 3 3-2 6 4"/><circle cx="16" cy="9.5" r="1.6"/></svg></button>
+    <div id="status"></div>
+    <div class="col">
+      <button id="flip" class="round" aria-label="Flip camera"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></button>
+      <button id="flashbtn" class="round" aria-label="Flash"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
+      <button id="timer" class="round" aria-label="Timer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></button>
+      <button id="pickbtn" class="round" aria-label="Use a photo from your library"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg></button>
+      <button id="backcam" class="round" aria-label="Back to camera"><svg viewBox="0 0 24 24"><path d="M3 8h3l2-3h8l2 3h3v12H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+    </div>
+  </div>
+
+  <div id="facehint">Show your face 🙂</div>
+  <div id="lensname"></div>
+
+  <div id="bottom">
+    <div id="chips"></div>
+    <div id="carousel"><div id="track"></div></div>
+    <svg id="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/><circle id="recring" cx="50" cy="50" r="45"/></svg>
+    <div id="row">
+      <span class="hint">Tap to snap · hold for video</span>
+      <button id="dice" class="round" aria-label="Surprise me"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="8" cy="8" r="1.4" class="f"/><circle cx="16" cy="16" r="1.4" class="f"/><circle cx="12" cy="12" r="1.4" class="f"/><circle cx="16" cy="8" r="1.4" class="f"/><circle cx="8" cy="16" r="1.4" class="f"/></svg></button>
+    </div>
+    <div id="tabs">
+      <button data-tab="lens">Lenses</button>
+      <button data-tab="effect">Effects</button>
+      <button data-tab="color">Colors</button>
+    </div>
+  </div>
+
+  <section id="start">
+    <div class="logo"><span>Fizz</span> Cam</div>
+    <p>Puppy ears, crowns, rainbow mouths, glitch, neon and 100+ more filters. Snap it, sticker it, send it.</p>
+    <div class="faces" aria-hidden="true">🐶 👑 🌈 😎 🦄 🎅 👽 🔥</div>
+    <button id="opencam" class="cta">Open camera</button>
+    <button id="startphoto" class="ghost">Use a photo instead</button>
+    <p id="starterr"></p>
+    <p id="a2hs" hidden>Tip: tap <b>Share</b> then <b>Add to Home Screen</b> to use Fizz Cam like an app.</p>
+  </section>
+</main>
+
+<section id="editor" hidden>
+  <div id="stage"><canvas id="edit"></canvas><video id="clip" playsinline loop muted autoplay></video></div>
+  <div id="etop">
+    <button id="eclose" class="round" aria-label="Discard"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="tools">
+      <button id="ttext" class="round" aria-label="Add text"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></button>
+      <button id="tpen" class="round" aria-label="Draw"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg></button>
+      <button id="tsticker" class="round" aria-label="Stickers"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-8-8h3l5 5z"/><path d="M15 4v5h5"/><path d="M8.5 14a4 4 0 0 0 7 0"/><circle cx="9" cy="10" r="1" class="f"/><circle cx="14" cy="10" r="1" class="f"/></svg></button>
+      <button id="tundo" class="round" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <div id="palette" hidden></div>
+    </div>
+  </div>
+  <div id="trash"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></div>
+  <div id="ebottom">
+    <button id="esave" class="pill"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save</button>
+    <button id="eshare" class="pill"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg>Share</button>
+    <button id="ewa" class="pill wa"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-2-2l.8-1-1-2z" class="f"/></svg>WhatsApp</button>
+  </div>
+  <div id="textbox" hidden>
+    <input id="tinput" type="text" maxlength="80" placeholder="Say something…" autocomplete="off" enterkeyhint="done">
+    <div class="trow"><button id="tstyle" class="pill">Bar</button><div id="tcolors"></div><button id="tdone" class="pill go">Done</button></div>
+  </div>
+  <div id="stickers" hidden>
+    <div class="shead"><b>Stickers</b><button id="sclose" class="round" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div id="sgrid"></div>
+  </div>
+</section>
+
+<section id="memoriesview" hidden>
+  <header><button id="mclose" class="round" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><h2>Memories</h2></header>
+  <div id="mgrid"></div>
+</section>
+<section id="viewer" hidden>
+  <div id="vmedia"></div>
+  <button id="vclose" class="round" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <div class="vbar">
+    <button id="vdel" class="pill"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Delete</button>
+    <button id="vshare" class="pill"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg>Share</button>
+    <button id="vwa" class="pill wa"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg>WhatsApp</button>
+  </div>
+</section>
+
+<div id="toast"></div>
+<input id="pick" type="file" accept="image/*" hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
