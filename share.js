@@ -19,6 +19,12 @@ export async function shareFile(file, toast, what = 'share') {
     try { await navigator.share({ files: [file] }); return true; }
     catch (e) { if (e.name === 'AbortError') return false; console.warn(e); }
   }
+  // Inside a Claude preview: the platform's save (on iPhone this opens the share menu)
+  const dl = await window.claude?.use?.('downloads').catch(() => null);
+  if (dl) {
+    try { await dl.save({ filename: file.name, data: file }); return true; }
+    catch (e) { if (e?.code === 'declined') return false; console.warn(e); }
+  }
   // Fallback: download the file
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file); a.download = file.name;

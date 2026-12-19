@@ -55,13 +55,26 @@ function loadFaces() {
   if (lmLoading) return lmLoading;
   setStatus('Loading face magic…');
   lmLoading = (async () => {
-    const { FilesetResolver, FaceLandmarker } = await import('./vendor/vision_bundle.mjs');
-    const fs = await FilesetResolver.forVisionTasks(new URL('./vendor/wasm', location.href).href);
-    const opts = (delegate) => ({ baseOptions: { modelAssetPath: new URL('./vendor/face_landmarker.task', location.href).href, delegate }, runningMode: 'VIDEO', numFaces: 3 });
-    try { landmarker = await FaceLandmarker.createFromOptions(fs, opts('GPU')); }
-    catch (e) { console.warn('GPU face tracking failed, using CPU', e); landmarker = await FaceLandmarker.createFromOptions(fs, opts('CPU')); }
-    setStatus('');
-  })().catch((e) => { console.warn(e); setStatus('Face lenses unavailable here', 3000); });
+    // Local copy first (hosted app), then the public CDN (previews).
+    const cdn = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0';
+    const sources = [
+      { js: './vendor/vision_bundle.mjs', wasm: new URL('./vendor/wasm', location.href).href, model: new URL('./vendor/face_landmarker.task', location.href).href },
+      { js: cdn + '/vision_bundle.mjs', wasm: cdn + '/wasm', model: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task' },
+    ];
+    let err;
+    for (const s of sources) {
+      try {
+        const { FilesetResolver, FaceLandmarker } = await import(s.js);
+        const fs = await FilesetResolver.forVisionTasks(s.wasm);
+        const opts = (delegate) => ({ baseOptions: { modelAssetPath: s.model, delegate }, runningMode: 'VIDEO', numFaces: 3 });
+        try { landmarker = await FaceLandmarker.createFromOptions(fs, opts('GPU')); }
+        catch (e) { console.warn('GPU face tracking failed, using CPU', e); landmarker = await FaceLandmarker.createFromOptions(fs, opts('CPU')); }
+        setStatus('');
+        return;
+      } catch (e) { err = e; console.warn('face tracking source failed', s.js, e); }
+    }
+    throw err;
+  })().catch((e) => { console.warn(e); setStatus('Face lenses need the full app. Effects and colors work here.', 5000); });
   return lmLoading;
 }
 const needFace = () => sel.lens > 0;
@@ -200,7 +213,7 @@ async function startCamera() {
   } catch (e) {
     console.warn(e);
     $('start').hidden = false;
-    $('starterr').textContent = 'Camera is not available here. Allow camera access in Settings → Safari → Camera, or use a photo instead.';
+    $('starterr').textContent = window.self !== window.top ? 'The camera is switched off in this preview. Try every lens on a photo instead — on iPhone you can take one now.' : 'Camera is not available. Allow camera access in Settings → Safari → Camera, or use a photo instead.';
   }
   $('start').classList.remove('busy');
 }
