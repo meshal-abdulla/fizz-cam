@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fereej Al Nakheel</title>
+<meta name="claude:search" content="A realistic, cinematic 3D Emirati desert village where six AI agents, Emirati men in kandura and ghutra, live and work in their own coral-stone houses. Walk the village at golden hour and into every house, talk to each agent, and call a majlis meeting in the town hall where they talk with you out loud. Wind towers, date palms, a falaj and an oasis, with day and night, lanterns and synthesized ambience.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#140d0b;--panel:rgba(24,16,13,.72);--line:rgba(232,190,120,.38);--gold:#e8be78;--cream:#f6ecdc;--dim:rgba(246,236,220,.72);--teal:#7fd3c4;--acc:#e8be78;
+  --body:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;--disp:'Reem Kufi','Figtree',serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#140d0b;color:var(--cream);font:16px/1.5 var(--body);overflow:hidden;touch-action:none;-webkit-font-smoothing:antialiased}
+canvas#game{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:pointer}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(8,4,2,.45),inset 0 1px 0 rgba(255,236,200,.08);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+.btn{min-height:44px;min-width:44px;padding:0 16px;background:linear-gradient(180deg,#f0c886,#d6a35c);color:#2a1a10;border:0;border-radius:10px;font-weight:600;box-shadow:0 2px 0 rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.45)}
+.btn:active{transform:translateY(1px)}
+.ghost{background:rgba(255,240,215,.08);color:var(--cream);box-shadow:inset 0 0 0 1px var(--line)}
+.ico{width:44px;height:44px;display:grid;place-items:center;padding:0}
+.ico svg{width:20px;height:20px}
+.ico[aria-pressed=false]{opacity:.45}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none}
+#hud>*{pointer-events:auto}
+#where{display:flex;align-items:center;gap:12px;padding:8px 16px 8px 10px}
+#sun{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff1c8,#f0b860 55%,#c47a34);box-shadow:0 0 18px rgba(255,180,90,.6)}
+#sun[data-night="1"]{background:radial-gradient(circle at 60% 40%,#f6f0ea,#c8c4d4 60%,#7a7894);box-shadow:0 0 16px rgba(170,180,255,.4)}
+#place{font:600 18px/1.1 var(--disp);white-space:nowrap;letter-spacing:.01em}
+#clock{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+#tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#tools .btn{background:var(--panel);color:var(--cream);box-shadow:inset 0 0 0 1px var(--line);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+claude-share{--claude-height:44px;--claude-radius:10px;--claude-background:#e8be78;--claude-color:#2a1a10;--claude-font-family:'Figtree',sans-serif}
+@media(max-width:600px){#place{font-size:15px}#clock{font-size:12px}#where{padding:6px 12px 6px 8px;gap:8px}#sun{width:22px;height:22px}#tools{gap:6px;max-width:58vw}}
+#hint{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 18px 8px 8px;min-height:46px;font-weight:600}
+#hint kbd{display:grid;place-items:center;min-width:30px;height:30px;padding:0 8px;background:var(--gold);color:#2a1a10;border-radius:7px;font:700 14px var(--body)}
+@media(pointer:coarse){#hint kbd{display:none}#hint{padding-left:18px}}
+#bubbles{position:fixed;inset:0;pointer-events:none}
+.bub{position:absolute;left:0;top:0;max-width:min(320px,72vw);padding:9px 14px;background:rgba(250,243,232,.94);color:#2a1a12;border-radius:14px;font-size:15px;line-height:1.38;box-shadow:0 10px 28px rgba(10,5,2,.35);border-top:3px solid var(--acc)}
+.bub::after{content:"";position:absolute;left:calc(50% + var(--tail,0px));bottom:-8px;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:rgba(250,243,232,.94)}
+.bub.dots{padding:4px 12px;font-weight:700;letter-spacing:.1em;color:#7a5a40}
+#dlg{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(880px,calc(100vw - 20px));display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;padding:16px}
+#dlgPortrait{width:118px;height:118px;border-radius:12px;background:radial-gradient(circle at 40% 30%,#5a3c2c,#1e1410);box-shadow:0 0 0 2px var(--acc),0 8px 20px rgba(0,0,0,.4)}
+#dlgHead{display:flex;align-items:baseline;gap:10px;padding-right:48px}
+#dlgName{font:600 22px/1.2 var(--disp);color:var(--acc)}
+#dlgTitle{font-size:14px;color:var(--dim)}
+#dlgText{min-height:70px;max-height:32vh;overflow:auto;margin:6px 0 12px;font-size:17px;white-space:pre-wrap}
+#dlgClose{position:absolute;top:10px;right:10px}
+form.say{display:flex;gap:8px}
+form.say input{flex:1;min-height:44px;font:16px var(--body);color:var(--cream);background:rgba(255,240,215,.08);border:1px solid var(--line);border-radius:10px;padding:0 14px}
+form.say input::placeholder{color:rgba(246,236,220,.5)}
+.mic.on{background:#d9534f;color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(217,83,79,.3)}}
+@media(max-width:600px){#dlg{grid-template-columns:minmax(0,1fr)}#dlgPortrait{width:66px;height:66px;position:absolute;top:-38px;left:14px}#dlgHead{padding-left:80px;min-height:28px}}
+#mj{position:fixed;right:max(12px,env(safe-area-inset-right));top:78px;bottom:max(16px,env(safe-area-inset-bottom));width:min(420px,calc(100vw - 24px));display:flex;flex-direction:column;padding:14px;gap:10px}
+#mj header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#mj h2{margin:0;font:600 22px var(--disp);color:var(--gold)}
+#mjLog{flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px;padding-right:4px}
+#mjLog .ag{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:start}
+#mjLog canvas{width:44px;height:44px;border-radius:50%;box-shadow:0 0 0 2px var(--acc);background:#2a1c16}
+#mjLog b{display:block;color:var(--acc);font-size:14px;font-weight:600}
+#mjLog span{display:block;font-size:15.5px}
+#mjLog .me{align-self:flex-end;max-width:85%;background:rgba(127,211,196,.12);padding:8px 12px;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(127,211,196,.3)}
+#mjLog .me b{color:var(--teal)}
+#mjLog .sys{color:var(--dim);font-size:14px;text-align:center}
+#mjThinking{font-size:14px;color:var(--dim)}
+@media(max-width:700px){#mj{top:auto;height:52vh;left:10px;right:10px;width:auto}}
+.sheet{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 20px));max-height:calc(100vh - 40px);overflow:auto;padding:18px 20px}
+.sheet h2{margin:0 0 10px;font:600 24px var(--disp);color:var(--gold)}
+.sheet .x{position:absolute;top:12px;right:12px}
+.card{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(232,190,120,.18)}
+.card canvas{width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 2px var(--acc);background:#2a1c16}
+.card b{color:var(--acc);font-weight:600} .card small{margin-left:8px;color:var(--dim)} .card span{display:block;font-size:14px;color:var(--dim)}
+#help ul{margin:0;padding-left:20px} #help li{margin:6px 0}
+#toast{position:fixed;left:50%;top:86px;transform:translateX(-50%);padding:10px 18px;max-width:calc(100vw - 30px)}
+#title{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 55%,rgba(20,13,11,0),rgba(20,13,11,.55))}
+#title .box{text-align:center;max-width:660px;padding:34px clamp(20px,4vw,44px) 26px}
+#title .mark{width:64px;height:2px;margin:0 auto 18px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+#title h1{margin:0;font:600 clamp(42px,8vw,76px)/1.02 var(--disp);color:#f8e2b8;text-shadow:0 2px 30px rgba(255,170,80,.35)}
+#title p{margin:14px auto 24px;font-size:clamp(16px,2.4vw,19px);max-width:30em;color:var(--dim)}
+#title .btn{font-size:18px;min-height:52px;padding:0 28px}
+#bar{width:min(320px,70vw);height:4px;margin:20px auto 0;background:rgba(255,240,215,.12);border-radius:4px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c4924a,#f0c886);transition:width .2s}
+#title small{display:block;margin-top:18px;font-size:14px;color:var(--dim)}
+#loading{margin-top:10px;font-size:13px;color:var(--dim)}
+@media(prefers-reduced-motion:reduce){.mic.on{animation:none}#bar i{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="The village of Fereej Al Nakheel"></canvas>
+<div id="bubbles"></div>
+
+<div id="hud" hidden>
+  <div id="where" class="panel"><div id="sun" data-night="0"></div><div><div id="place">Fereej Al Nakheel</div><div id="clock">4:15 pm</div></div></div>
+  <div id="tools">
+    <button id="rosterBtn" class="btn ico" type="button" aria-label="Your agents" title="Your agents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5.2 6-5.2s5.4 1.8 6 5.2"/><circle cx="17" cy="9" r="2.4"/><path d="M16 13.8c2.6.1 4.3 1.6 5 4.2"/></svg></button>
+    <button id="voiceBtn" class="btn ico" type="button" aria-label="Agent voices" title="Agent voices" aria-pressed="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 4v-4H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M21 8v4"/></svg></button>
+    <button id="musicBtn" class="btn ico" type="button" aria-label="Music" title="Music" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></button>
+    <button id="soundBtn" class="btn ico" type="button" aria-label="Sound" title="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+    <claude-share></claude-share>
+    <button id="helpBtn" class="btn ico" type="button" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.3 2.4c-.6.3-.9.8-.9 1.5v.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></button>
+  </div>
+</div>
+
+<button id="hint" class="panel" type="button" hidden><kbd>E</kbd><span id="hintText"></span></button>
+
+<section id="dlg" class="panel" hidden aria-live="polite">
+  <canvas id="dlgPortrait" width="236" height="236"></canvas>
+  <div>
+    <div id="dlgHead"><span id="dlgName"></span><span id="dlgTitle"></span></div>
+    <div id="dlgText"></div>
+    <form id="dlgForm" class="say"><button id="dlgMic" class="btn ico mic" type="button" aria-label="Speak" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button><input id="dlgInput" autocomplete="off" placeholder="Say something…" aria-label="Your words"><button class="btn" type="submit">Say</button></form>
+  </div>
+  <button id="dlgClose" class="btn ghost ico" type="button" aria-label="Leave the conversation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</section>
+
+<section id="mj" class="panel" hidden aria-live="polite">
+  <header><h2>The majlis</h2><button id="mjEnd" class="btn ghost" type="button">End meeting</button></header>
+  <div id="mjLog"></div>
+  <div id="mjThinking" hidden>The agents are thinking…</div>
+  <form id="mjForm" class="say"><button id="mjMic" class="btn ico mic" type="button" aria-label="Speak" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button><input id="mjInput" autocomplete="off" placeholder="Speak to the majlis…" aria-label="Your words to the majlis"><button class="btn" type="submit">Say</button></form>
+</section>
+
+<section id="roster" class="panel sheet" hidden>
+  <h2>Your agents</h2>
+  <button id="rosterClose" class="btn ghost ico x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div id="rosterList"></div>
+</section>
+
+<section id="help" class="panel sheet" hidden>
+  <h2>How to play</h2>
+  <button id="helpClose" class="btn ghost ico x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <ul>
+    <li>Walk with the arrow keys or WASD, and hold Shift to run. You can also tap or click anywhere to walk there. Zoom with the mouse wheel, a pinch, or the + and − keys.</li>
+    <li>Walk up into any door to go inside. Every house can be entered, and so can the town hall. Tap a building to walk to its door.</li>
+    <li>Press E near an agent, or tap him, to talk. Type your words, or use the mic to speak them.</li>
+    <li>In the town hall, press E or tap the hint to call the majlis. All six agents come in and sit down, and you can talk with the whole group.</li>
+    <li>The agents keep their own hours: they work at home, go out to the square in the morning, at midday and in the evening, and turn in at night.</li>
+  </ul>
+  <p id="offline" style="margin:12px 0 0;color:var(--dim)" hidden>Live conversation needs Claude. Open this page on claude.ai so the agents can answer you in their own words.</p>
+  <p style="margin:14px 0 0"><button id="forget" class="btn ghost" type="button">Forget past conversations</button></p>
+</section>
+<div id="toast" class="panel" hidden></div>
+
+<div id="title">
+  <div class="box panel">
+    <div class="mark"></div>
+    <h1>Fereej Al Nakheel</h1>
+    <p>The desert village where your six AI agents live and work, each in his own house. Walk in, visit them, and call them to the majlis.</p>
+    <button id="enter" class="btn" type="button" hidden>Enter the village</button>
+    <div id="bar"><i></i></div>
+    <div id="loading">Building the village…</div>
+    <small>Arrow keys or WASD to walk · tap to walk · E to talk</small>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Sky.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="js/style-guide.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/agents.js"></script>
+<script src="js/tex.js"></script>
+<script src="js/build.js"></script>
+<script src="js/rooms.js"></script>
+<script src="js/people.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const start = async (data) => {
+    if (!window.THREE || !THREE.EffectComposer) { $('loading').textContent = 'The 3D engine could not load. Check your connection and reload the page.'; return; }
+    V.ui.init();
+    try { await V.game.boot(p => $('bar').firstElementChild.style.width = Math.round(p * 100) + '%', data && data.scene ? data : null); }
+    catch (e) { console.error(e); $('loading').textContent = 'Something went wrong while building the village. Reload to try again.'; return; }
+    $('bar').hidden = true; $('loading').hidden = true; $('enter').hidden = false;
+    const go = () => { V.audio.init(); $('title').hidden = true; $('hud').hidden = false; V.game.start(); $('place').textContent = V.game.sceneName(); };
+    $('enter').onclick = go;
+    if (data && data.started) go();
+    window.claude?.hot?.snapshot?.(() => V.game.snapshot());
+  };
+  const h = window.claude?.hot;
+  h && h.ready ? h.ready(start) : start(h?.data ?? {});
+}
+</script>
+</body>
+</html>
