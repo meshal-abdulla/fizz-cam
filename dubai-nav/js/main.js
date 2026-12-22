@@ -41,7 +41,7 @@ const TOD = {
   night: { el: 38, az: 150, sun: 0x9db6e6, si: .32, zen: 0x05080f, hor: 0x1d2130, amb: 1.9, exp: 1.1, night: 1, glow: .25, cl: .22, bloom: .42 },
 };
 
-const WAFI = { x: 6056, z: -7406 };   // courtyard of Wafi Mall, in front of the pharaohs
+const WAFI = { x: 6041, z: -7407.5 };   // courtyard of Wafi Mall, in front of the pharaohs
 class App {
   constructor(gl, data, G) {
     Object.assign(this, { gl, data, G, mode: 'reality', simSpeed: 1, playing: true, ego: { x: 0, y: 0, z: 0, a: 0, v: 0, s: 0 }, route: null, orbit: { yaw: 0, pitch: 0, dist: 1, t: 0 }, map: { x: 0, z: 0, d: 1300, yaw: 0, pitch: 52, follow: true, north: false }, heading: 0 });
@@ -61,7 +61,7 @@ class App {
     this.ui = new UI(this, data, G); this.input();
     addEventListener('resize', () => this.size()); new ResizeObserver(() => this.size()).observe($('stage')); this.size();
     // open already driving: Wafi to Dubai International Airport over Al Garhoud Bridge
-    this.setDest({ ...this.ll(55.3595, 25.245), name: 'DXB Airport, Terminal 3', cat: 'Airport' }, { from: WAFI, heading: null }); this.ego.v = 8;
+    this.setDest({ ...this.ll(55.3595, 25.245), name: 'DXB Airport, Terminal 3', cat: 'Airport' }, { from: WAFI, heading: null }); this.ego.v = 1;
     prog('Streaming nearby streets', .95); this.last = performance.now(); this.fT = 0; this.fN = 0; this.booting = true;
     this.frame = this.frame.bind(this); requestAnimationFrame(this.frame);
   }
@@ -168,8 +168,10 @@ class App {
       
       // passing the airport the camera rises and glances at the concourses, unless it is being steered by hand
       const past = E.x > 9110 && E.x < 9930 && E.z > -9640 && E.z < -8950 && Math.abs(wrap(this.heading - .54)) < .5 && this.route && !this.ui.off.has('glance') && !O.hold && Math.abs(O.yaw) < .05 ? 1 : 0; this.gl_ = (this.gl_ || 0) + (past - (this.gl_ || 0)) * (1 - Math.exp(-dt * .8)); const gz = this.gl_;
-      const a = this.heading + O.yaw - .46 * gz, el = .2 + O.pitch + .22 * gz, d = 16.5 * O.dist * (1 + .75 * gz), tx = E.x + Math.cos(this.heading) * 3.6 * Math.cos(O.yaw), tz = E.z + Math.sin(this.heading) * 3.6 * Math.cos(O.yaw), ty = E.y + 1.7 + .5 * O.dist;
-      C.position.set(tx - Math.cos(a) * d * Math.cos(el), Math.max(.6, ty + d * Math.sin(el)), tz - Math.sin(a) * d * Math.cos(el)); const tilt = (this.w < this.h ? .13 : .012) * (1 - clamp(O.pitch, 0, 1)) + .1 * gz; C.lookAt(C.position.x + Math.cos(a) * 10, C.position.y + (tilt - Math.tan(el)) * 10, C.position.z + Math.sin(a) * 10); C.near = .5; C.fov = this.w < this.h ? 64 : 50;
+      // the trip opens on the pyramid entrance and its statues, then the camera swings in behind the car
+      const ps = Math.hypot(E.x - 6042.5, E.z + 7443.5), open = ps < 38 && E.z > -7424 && E.x < 6048 && Math.abs(wrap(this.heading + 2.6)) < .7 && !this.ui.off.has('glance') && !O.hold && Math.abs(O.yaw) < .05 ? 1 - THREE.MathUtils.smoothstep(-E.z, 7411, 7422) : 0; this.op_ = this.snap ? open : (this.op_ || 0) + (open - (this.op_ || 0)) * (1 - Math.exp(-dt * 2.2)); const oz = this.op_, sw = this.w < this.h ? 15 - 34 * THREE.MathUtils.smoothstep(6042 - E.x, 2, 14) : 0; // a narrow screen pans from one pair of statues to the other
+      const a = this.heading + O.yaw - .46 * gz + oz * wrap(Math.atan2(-7443.5 + sw * .81 - E.z, 6042.5 + sw * .59 - E.x) - this.heading), el = .2 + O.pitch + .22 * gz, d = 16.5 * O.dist * (1 + .75 * gz), tx = E.x + Math.cos(this.heading) * 3.6 * Math.cos(O.yaw), tz = E.z + Math.sin(this.heading) * 3.6 * Math.cos(O.yaw), ty = E.y + 1.7 + .5 * O.dist;
+      C.position.set(tx - Math.cos(a) * d * Math.cos(el), Math.max(.6, ty + d * Math.sin(el)), tz - Math.sin(a) * d * Math.cos(el)); const tilt = (this.w < this.h ? .13 : .012) * (1 - clamp(O.pitch, 0, 1)) + .1 * gz + (this.w < this.h ? .2 : .06) * oz; C.lookAt(C.position.x + Math.cos(a) * 10, C.position.y + (tilt - Math.tan(el)) * 10, C.position.z + Math.sin(a) * 10); C.near = .5; C.fov = this.w < this.h ? 64 : 50;
       car.scale.setScalar(1); this.scene.fog.density = .0001; R.uMap.value = 0; R.uW.value = 1.05; this.routeM.depthTest = true; this.pin.scale.setScalar(1.6);
       cx = E.x + Math.cos(a) * 170; cz = E.z + Math.sin(a) * 170; box = 250; view = opt.near; this.world.hideDetail = false;
     }

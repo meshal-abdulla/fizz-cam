@@ -51,20 +51,22 @@ function gymParking(S, cars, rects) {
   const row = (b0, n, v0, seed, nose) => { for (let i = 0; i <= n; i++) box(.1, .02, 4.8, b0 + i * W, v0 + 2.4, .055, 0xf2f0e8);
     for (let i = 0; i < n; i++) { box(1.7, .1, .16, b0 + (i + .5) * W, nose < 0 ? v0 + .45 : v0 + 4.35, .1, 0xe8c12a); if (rnd(i + seed) > .84) continue; cars[rnd(i + seed + .3) < .62 ? 1 : 0].push([...P(b0 + (i + .5) * W, v0 + 2.45), a + (rnd(i + seed + .6) < .3 ? -nose : nose) * Math.PI / 2, COL[rnd(i + seed + 1.4) * COL.length | 0]]); } };
   const W = 2.72, FA = 17.6, NF = 16, BA = 8.3; row(FA, NF, V0, 700.2, -1); row(BA, 23, V1 - 4.85, 400.2, 1);
+  // the front to the courtyard is open: the car park runs out to it under a high ceiling
+  box(10.4, .04, 13.1, 1.8, 12.35, .024, 0x8b8a86); box(.5, .05, 13.1, -3.6, 12.35, .03, 0xb9b1a0); row(-3.1, 3, 13.95, 512.9, 1); box(10.6, 10.1, .1, 1.7, 18.82, 5.05, 0x83847f); box(9.9, 10.1, .1, 2, 5.88, 5.05, 0x83847f); box(.1, 5.15, 13, 6.93, 12.35, 7.6, 0x83847f); box(10.6, .3, .06, 1.7, 18.74, 1.1, 0xf0c020); box(10.5, .05, 13, 1.75, 12.35, 10.16, 0x6d6e6a); for (const v of [9.5, 14]) box(1.5, .07, .16, 2, v, 10.12, 0xffffff, 0xfff3da); rects.push({ x: x0, z: z0, c, s, sd: 1, u0: -5, u1: 7, v0: 5.8, v1: 18.9 });
   for (let i = 0; i <= NF; i += 4) post(FA + i * W, V0 + .45); for (const u of [U0 + .3, U1 - .3]) post(u, V0 + .45); for (let i = 4; i < 23; i += 4) post(BA + i * W, V1 - .3);
   for (const [p, q] of [IN, OUT]) { // barrier gate: kiosk, housing, striped arm
     const g0 = p + .9, v = V0 + .5; box(.75, 1.1, .5, g0, v, .6, 0xe9e9e6); box(.79, .12, .54, g0, v, 1.18, 0x1f5fc4); for (let k = 0; k < 9; k++) box(.52, .11, .06, g0 + .6 + k * .52, v - .05, 1, k % 2 ? 0xc8202b : 0xf6f6f2, k % 2 ? 0x601010 : null); box(.1, 1, .1, g0 + 5.1, v, .5, 0x2a2c2f);
     box(.36, 1.35, .3, p + .5, v - .9, .7, 0x2a2c2f); box(.3, .3, .32, p + .5, v - .9, 1.15, 0x4fa3ff, 0x2f6fc0); }
   for (let u = 11; u < U1 - 2; u += 5) box(1.5, .07, .16, u, 10, 4.94, 0xffffff, 0xfff3da); // strip lights
   for (const u of [22, 40, 56]) { const p = P(u, 10.1); S.push(paint(new THREE.BoxGeometry(1.6, .02, .16).rotateY(-a).translate(p[0], .055, p[1]), 0xf2f0e8)); for (const k of [-1, 1]) { const q = P(u + .55, 10.1 + k * .28); S.push(paint(new THREE.BoxGeometry(.8, .02, .16).rotateY(-a + k * .7).translate(q[0], .055, q[1]), 0xf2f0e8)); } }
-  { // mall car park facing it on the left: a wide opening onto three rows of cars, and its exit barrier
-    const A0 = 10, A1 = 66, D = -30.1, E0 = 11, E1 = 17.6, F = 18.8, n = 17; box(A1 - A0, .04, 26.5, (A0 + A1) / 2, -16.85, .025, 0x85847f); box(E1 - E0, .04, 1.4, (E0 + E1) / 2, -3.1, .03, 0x77767a);
-    row(F, n, -8.5, 900.2, 1); row(F, n, -19.3, 930.7, -1); row(F, n, D + .1, 960.4, -1);
-    for (let i = 0; i <= n; i += 4) { post(F + i * W, -4.05); post(F + i * W, -19.5); } post(A0 + .4, -4.05); post(A1 - .3, -4.05);
+  { // mall car park facing it on the left: walled off from the drive, seen only through the opening at its exit barrier
+    const A0 = 10, A1 = 66, D = -30.1, E0 = 11, E1 = 17.6, F = 18.8, n = 17; box(A1 - A0, .04, 25.8, (A0 + A1) / 2, -17.2, .025, 0x85847f); box(8, .04, 1.3, 14.4, -3.8, .02, 0x85847f); box(E1 - E0, .04, 1.4, (E0 + E1) / 2, -3.1, .03, 0x77767a);
+    row(F, n, -9.3, 900.2, 1); row(F, n, -19.3, 930.7, -1); row(F - 3 * W, n + 3, D + .1, 960.4, -1);
+    for (let i = 0; i <= n; i += 4) post(F + i * W, -19.5); for (const u of [A0 + .7, 18.15]) post(u, -4);
     const v = -4.3, g0 = E1 - .5; box(.75, 1.1, .5, g0, v, .6, 0xe9e9e6); box(.79, .12, .54, g0, v, 1.18, 0x1f5fc4); for (let k = 0; k < 9; k++) box(.52, .11, .06, g0 - .6 - k * .52, v + .05, 1, k % 2 ? 0xc8202b : 0xf6f6f2, k % 2 ? 0x601010 : null); box(.1, 1, .1, g0 - 5.1, v, .5, 0x2a2c2f);
     box(.36, 1.35, .3, E1 - .2, v - 2.6, .7, 0x2a2c2f); box(.3, .3, .32, E1 - .2, v - 2.6, 1.15, 0x4fa3ff, 0x2f6fc0);
     for (let u = 14; u < A1 - 2; u += 6) for (const w of [-11.6, -22.3]) box(1.5, .07, .16, u, w, 4.94, 0xffffff, 0xfff3da);
-    rects.push({ x: x0, z: z0, c, s, sd: -1, u0: A0, u1: A1, v0: 3.7, v1: 30 }, { x: x0, z: z0, c, s, sd: -1, u0: E0, u1: E1, v0: 2, v1: 6 }); }
+    rects.push({ x: x0, z: z0, c, s, sd: -1, u0: A0, u1: A1, v0: 3.9, v1: 30 }, { x: x0, z: z0, c, s, sd: -1, u0: E0, u1: E1, v0: 2, v1: 6 }); }
   rects.push({ x: x0, z: z0, c, s, sd: 1, u0: U0, u1: U1, v0: V0 + .1, v1: V1 }); for (const [p, q] of [IN, OUT]) rects.push({ x: x0, z: z0, c, s, sd: 1, u0: p, u1: q, v0: 2, v1: 6 });
   const g = new THREE.Group(), face = (w, h, u, v, y, dir, draw) => { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024 * h / w; draw(cv.getContext('2d'), 1024, cv.height); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .35, roughness: .6 })), p = P(u, v); m.rotation.y = Math.PI / 2 - dir; m.position.set(p[0], y, p[1]); g.add(m); };
   const pbox = (x, w, h, r) => { x.fillStyle = '#1f5fc4'; x.fillRect(r[0], r[1], r[2], r[2]); x.fillStyle = '#fff'; x.font = `700 ${r[2] * .82}px Arial`; x.textAlign = 'center'; x.fillText('P', r[0] + r[2] / 2, r[1] + r[2] * .8); };

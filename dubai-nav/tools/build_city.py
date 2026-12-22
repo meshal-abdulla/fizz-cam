@@ -413,10 +413,14 @@ for i,j in zip(_b.tolist(),_e.tolist()):
   if not e['tun'] and e['lv']<=0 and max(h[e['a']],h[e['b']])<4 and lines[j].intersection(geo[i]).length>3: under[i].append(j)
 print('buildings over a street',len(under))
 # covered car park of the Pharaohs' Club, open to the drive under the Pyramids building (frame shared with js/parking.js)
-_a=math.atan2(-58.1,-50.1); GYM=shapely.unary_union([Polygon([(6003.3+math.cos(_a)*u-math.sin(_a)*v,-7461.8+math.sin(_a)*u+math.cos(_a)*v) for u,v in q]) for q in (((7,3),(72,3),(72,16.9),(7,16.9)),((10,-3),(66,-3),(66,-30.2),(10,-30.2)))])
+_a=math.atan2(-58.1,-50.1); GYM=shapely.unary_union([Polygon([(6003.3+math.cos(_a)*u-math.sin(_a)*v,-7461.8+math.sin(_a)*u+math.cos(_a)*v) for u,v in q]) for q in (((7,3),(72,3),(72,16.9),(7,16.9)),((10.4,-3),(18.4,-3),(18.4,-4.3),(66,-4.3),(66,-30.2),(10.4,-30.2)))])
+# its front to the courtyard, right of the archway, is open too, two storeys high
+FRONT=Polygon([(6003.3+math.cos(_a)*u-math.sin(_a)*v,-7461.8+math.sin(_a)*u+math.cos(_a)*v) for u,v in ((-6,5.8),(7.05,5.8),(7.05,18.9),(-6,18.9))])
 def emit(g,h0,h1,st,seed,tall,col=0):
   if h0==0 and cur in under:
     lane=shapely.unary_union([lines[j].buffer(edges[j]['w']/2+1.3,cap_style='square') for j in under[cur]])
+    porch=g.intersection(FRONT)
+    if porch.area>50: emit1(porch,10.2,h1,st,seed,tall,col); g=g.difference(FRONT)
     if h1>7.5: emit1(g,6.2,h1,st,seed,tall,col); h1=6.2
     g=g.difference(lane)
     bay=g.intersection(GYM)

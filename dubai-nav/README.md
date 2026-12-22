@@ -5,7 +5,7 @@ A lifelike 3D driving map of Dubai that runs in the browser, inspired by the Rea
 - **Real city**: about 220,000 building footprints, the routable street network, bridges, the Metro and Palm monorail, from the Palm and Dubai Marina to Deira and DXB Airport (about 32 x 27 km).
 - **Opening trip**: from the courtyard of Wafi Mall, past Raffles, over Al Garhoud Bridge to DXB Terminal 3 (9.6 km).
 - **Wafi**: Raffles Dubai, The Obelisk, both roof pyramids, granite obelisks, seated and standing pharaohs, jackals, queens and wall reliefs, Khan Murjan's gateway, cream paving, flower beds, cycads and yellow-and-black kerbs, modelled in `js/wafi.js` after photographs.
-- **Airport**: Concourses A, B and C, the gate bridges and the control tower, modelled in `js/airport.js`. The camera glances at them in passing (can be switched off).
+- **Airport**: Concourses A, B and C, the gate bridges and the control tower, modelled in `js/airport.js`. The camera glances at them in passing (can be switched off). The trip likewise opens on the pyramid entrance and its statues.
 - **Along the way**: the Pharaohs' Club car park and the mall car park facing it under the Pyramids building at Wafi, the gold-painted road round the obelisk, shaded parking after the tennis courts (`js/parking.js`), the Mövenpick Grand Al Bustan and the Emirates Group headquarters (`js/garhoud.js`), raised pavements on both sides of every street (`js/kerbs.js`).
 - **Clear view**: the eye button hides any item on its own, or everything at once. Tap the view or press `H` to bring it back.
 - **Your car**: a grey Lexus LX 600 with the full-width rear light bar and plate Dubai Q 89990.
@@ -29,7 +29,7 @@ Keys: `1` `2` `3` views, `/` search, space pause, arrows and `+` `-` in Map. Dra
 - Road and bridge heights are estimated.
 - Khan Murjan's front follows its reflection in a photograph of the mall door, so its carving and height are approximate, and so is the low walled court behind it. Bed outlines and plant positions are estimates.
 - The shaded parking follows the mapped service road; the number and layout of bays are estimates. At the Emirates headquarters, which end carries which sign was inferred from photographs. Heights of the Emirates car parks are estimates.
-- The Pharaohs' Club car park (open side, gates at the way in and out, one row on each side), the mall car park opposite with its exit barrier, and the gold-painted road round the obelisk follow descriptions by someone who knows them. Their length, bay count, columns, signs and colours are estimates.
+- The Pharaohs' Club car park (open side and open front to the courtyard, gates at the way in and out, one row on each side), the mall car park opposite (walled, open only at its exit barrier), and the gold-painted road round the obelisk follow descriptions by someone who knows them. Their length, bay count, columns, signs and colours are estimates.
 - Traffic is simulated: a car that is stuck edges past, backs up or takes another way, and is only ever removed out of sight. Signal positions are mapped; their timing is invented. This is a demo: do not rely on it for driving.
 
 ## Rebuild the data

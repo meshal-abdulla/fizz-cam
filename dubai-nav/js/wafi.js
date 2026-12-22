@@ -157,9 +157,9 @@ export function buildWafi(city, veg, graph) {
     const lane = (x, z) => graph.near(x, z, 2).some(c => c.d < graph.e[c.e].w / 2 + 2.6);
     // mall walls: plinth, cavetto cornice, slotted panels
     for (const r of city.custom.wafi || []) for (let i = 0; i < r.length - 2; i += 2) {
-      const x = r[i], z = r[i + 1], dx = r[i + 2] - x, dz = r[i + 3] - z, l = Math.hypot(dx, dz); if (l < 1.5) continue; const cx = x + dx / 2, cz = z + dz / 2, plain = Math.hypot(cx - 6042, cz + 7444) < 27 || Math.hypot(cx - 5952, cz + 7415) < 14 || Math.hypot(cx - 6090, cz + 7395) < 6; const an = Math.atan2(dz, dx), mid = (h, w, d, y, u, hex) => S.push(paint(new THREE.BoxGeometry(w, h, d).rotateY(-an).translate(x + dx * u, y, z + dz * u), hex));
-      mid(.9, l + .8, 1.3, 13.7, .5, PALE); mid(.3, l + .3, .8, 12.8, .5, SHADE); for (let k = 0, m = Math.max(1, Math.round(l / 3)); k < m; k++) if (!lane(x + dx * (k + .5) / m, z + dz * (k + .5) / m)) mid(1.1, l / m + .05, .7, .55, (k + .5) / m, SHADE);
-      if (l > 7 && !plain) for (let k = 0, m = Math.floor(l / 5.5); k < m; k++) { const u = (k + .5) / m; if (lane(x + dx * u, z + dz * u)) continue; mid(6.2, 1.9, .5, 7.2, u, PALE); mid(5.5, 1.25, .62, 7.1, u, 0x8d7b60); }
+      const x = r[i], z = r[i + 1], dx = r[i + 2] - x, dz = r[i + 3] - z, l = Math.hypot(dx, dz); if (l < 1.5) continue; const cx = x + dx / 2, cz = z + dz / 2, plain = Math.hypot(cx - 6042, cz + 7444) < 27 || Math.hypot(cx - 5952, cz + 7415) < 14 || Math.hypot(cx - 6090, cz + 7395) < 6; const open = Math.hypot(cx - 6014.9, cz + 7467.2) < 3 && l > 10; const an = Math.atan2(dz, dx), mid = (h, w, d, y, u, hex) => S.push(paint(new THREE.BoxGeometry(w, h, d).rotateY(-an).translate(x + dx * u, y, z + dz * u), hex));
+      mid(.9, l + .8, 1.3, 13.7, .5, PALE); mid(.3, l + .3, .8, 12.8, .5, SHADE); for (let k = 0, m = Math.max(1, Math.round(l / 3)); k < m; k++) if (!open && !lane(x + dx * (k + .5) / m, z + dz * (k + .5) / m)) mid(1.1, l / m + .05, .7, .55, (k + .5) / m, SHADE);
+      if (l > 7 && !plain && !open) for (let k = 0, m = Math.floor(l / 5.5); k < m; k++) { const u = (k + .5) / m; if (lane(x + dx * u, z + dz * u)) continue; mid(6.2, 1.9, .5, 7.2, u, PALE); mid(5.5, 1.25, .62, 7.1, u, 0x8d7b60); }
     }
     statues(S, Q, G, rp, plane, graph); tennis(S, G); for (const h of city.custom.wafi.slice(1)) if (h.length > 40) courtyard(S, Q, G, h, graph, veg, plane); eastGarden(S, G, graph, plane);
   }
