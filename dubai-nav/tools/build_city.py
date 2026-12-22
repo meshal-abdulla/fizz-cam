@@ -2,7 +2,7 @@ import pyarrow.parquet as pq, collections as C, json, math, heapq, os, hashlib, 
 import numpy as np, shapely, shapely.ops
 from shapely import wkb, STRtree, affinity
 from shapely.geometry import box, Point, LineString, Polygon
-OUT=sys.argv[1]; os.makedirs(OUT+'/tiles',exist_ok=True)
+OUT=sys.argv[1]; os.makedirs(OUT+'/blocks',exist_ok=True)
 W,S,E,N=55.10,25.04,55.33,25.25; L0,B0=(W+E)/2,(S+N)/2
 KX=111320*math.cos(math.radians(B0))*1.0009; KY=110775
 def prj(g): return shapely.transform(g,lambda a:np.column_stack([(a[:,0]-L0)*KX,-(a[:,1]-B0)*KY]))
@@ -331,11 +331,12 @@ for i,x in enumerate(B):
     else:
       emit(g,0,16,st,seed,tall,color(x)); k=math.sqrt(1700/area[i]); emit(affinity.scale(g,k,k,origin=g.representative_point()),16,H,st,seed,tall,color(x))
   if n and H>150: labels.append([n,round(cen[i][0]),round(cen[i][1]),round(H)])
-idx=[]
+idx=[]; blocks=C.defaultdict(list)
 for (a,b),v in sorted(tiles.items()):
   if not v: continue
   t=[(p) for p in trees if a==int((p[0]-X0)//TS) and b==int((p[1]-Z0)//TS)]
-  open(f'{OUT}/tiles/{a}_{b}.json','w').write('{"b":[\n'+',\n'.join(map(dump,v))+'],"t":'+dump([round(q*10) for p in t for q in p])+'}'); idx.append([a,b,len(v)])
+  blocks[a//4,b//4].append(f'"{a}_{b}":'+'{"b":[\n'+',\n'.join(map(dump,v))+'],"t":'+dump([round(q*10) for p in t for q in p])+'}'); idx.append([a,b,len(v)])
+for (a,b),l in blocks.items(): open(f'{OUT}/blocks/{a}_{b}.json','w').write('{'+',\n'.join(l)+'}')
 open(OUT+'/skyline.json','w').write('[\n'+',\n'.join(map(dump,sky))+'\n]')
 # ---------------- places ----------------
 pl=[];seen=set()

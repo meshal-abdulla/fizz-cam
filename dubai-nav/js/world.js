@@ -121,8 +121,14 @@ export class World {
   }
   async fetchTile(k) {
     this.loading.add(k); let d = this.data.get(k);
-    if (!d) { d = { b: [], t: [] }; if (this.has.has(k)) try { const r = await fetch(`data/tiles/${k}.json`); if (r.ok) d = await r.json(); else throw 0; } catch { setTimeout(() => this.loading.delete(k), 4000); return; } this.data.set(k, d); if (this.data.size > 70) this.data.delete(this.data.keys().next().value); }
+    if (!d) { d = { b: [], t: [] }; if (this.has.has(k)) try { d = (await this.block(k))[k]; } catch { setTimeout(() => this.loading.delete(k), 4000); return; } this.data.set(k, d); if (this.data.size > 70) this.data.delete(this.data.keys().next().value); }
     this.ready.push([k, d]);
+  }
+  // tiles are stored in 4 x 4 blocks
+  block(k) {
+    const n = k.split('_').map(v => v >> 2).join('_'); this.blocks ??= new Map(); let p = this.blocks.get(n);
+    if (!p) { p = fetch(`data/blocks/${n}.json`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }); p.catch(() => this.blocks.delete(n)); this.blocks.set(n, p); if (this.blocks.size > 9) this.blocks.delete(this.blocks.keys().next().value); }
+    return p;
   }
   drop(t) { this.scene.remove(t.g); t.g.traverse(o => { if (o.geometry && !o.isInstancedMesh) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
 
