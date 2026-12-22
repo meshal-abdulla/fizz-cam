@@ -191,7 +191,7 @@ export function airlinerGeometry() {
   const wing = (pts, t, tf, hex) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(q => new THREE.Vector2(...q))), { depth: t, bevelEnabled: false }); tf(g); p.push(paint(g, hex)); };
   for (const s of [-1, 1]) { wing([[8, 2 * s], [-4, 2 * s], [-15, 31 * s], [-11.5, 31 * s]], .5, g => g.rotateX(Math.PI / 2).translate(0, 4.6, 0), 0xd5d9dc); wing([[-29, 1 * s], [-35, 1 * s], [-38, 10 * s], [-35.5, 10 * s]], .3, g => g.rotateX(Math.PI / 2).translate(0, 7, 0), 0xd5d9dc);
     cy(1.7, 1.4, 5.5, 4, 2.7, s * 10, 0xe4e6e7); cy(1.45, 1.45, .1, 6.8, 2.7, s * 10, 0x15181b); p.push(boxAt(42, .55, .06, 2, 6.2, s * 2.92, 0x1c2227, 0x6a5a40)); }
-  wing([[-27, 7], [-36, 7], [-39, 18], [-34.5, 18]], .5, g => g.translate(0, 0, -.25), 0xb3202a);
+  [0xc4202b, 0x15171a, 0xf2f2f0, 0x157a45].forEach((hex, i) => { const e = (t, y) => [(y > 7 ? -34.5 : -27) + ((y > 7 ? -39 : -36) - (y > 7 ? -34.5 : -27)) * t, y]; wing([e(i / 4, 7), e((i + 1) / 4, 7), e((i + 1) / 4, 18), e(i / 4, 18)], .5, g => g.translate(0, 0, -.25), hex); });
   for (const [x, z] of [[21, 0], [-2, 5], [-2, -5]]) p.push(boxAt(1.4, 1.6, 1, x, .8, z, 0x1a1c1e), boxAt(.4, 2.4, .4, x, 2.2, z, 0x9a9fa3));
   return merge(p);
 }

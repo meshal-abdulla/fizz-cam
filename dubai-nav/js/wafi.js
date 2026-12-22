@@ -161,7 +161,7 @@ export function buildWafi(city, veg, graph) {
       mid(.9, l + .8, 1.3, 13.7, .5, PALE); mid(.3, l + .3, .8, 12.8, .5, SHADE); for (let k = 0, m = Math.max(1, Math.round(l / 3)); k < m; k++) if (!lane(x + dx * (k + .5) / m, z + dz * (k + .5) / m)) mid(1.1, l / m + .05, .7, .55, (k + .5) / m, SHADE);
       if (l > 7 && !plain) for (let k = 0, m = Math.floor(l / 5.5); k < m; k++) { const u = (k + .5) / m; if (lane(x + dx * u, z + dz * u)) continue; mid(6.2, 1.9, .5, 7.2, u, PALE); mid(5.5, 1.25, .62, 7.1, u, 0x8d7b60); }
     }
-    statues(S, Q, G, rp, plane, graph); for (const h of city.custom.wafi.slice(1)) courtyard(G, h, graph);
+    statues(S, Q, G, rp, plane, graph); tennis(S, G); for (const h of city.custom.wafi.slice(1)) courtyard(G, h, graph);
   }
   const s = new THREE.Mesh(merge(S), solid), q = new THREE.Mesh(merge(Q), glassM); for (const m of [s, q]) { m.castShadow = m.receiveShadow = true; G.add(m); }
   return G;
@@ -176,6 +176,22 @@ function wallScene(g, w, h) { // gods and king in sunk relief, as on the courtya
   fig(w * .16, h * .86, h * .66, 1, 1); fig(w * .5, h * .86, h * .66, -1, 0); fig(w * .82, h * .86, h * .66, -1, 1);
   for (const [x, n] of [[.32, 3], [.66, 3], [.96, 2]]) for (let i = 0; i < n; i++) column(g, w * x + i * h * .055 - h * .06, h * .1, h * .26, h * .045, i + n, i < 2);
   g.lineWidth = 4; g.beginPath(); g.moveTo(0, h * .875); g.lineTo(w, h * .875); g.stroke(); for (let i = 0; i < 60; i++) { g.beginPath(); g.moveTo(w * (i + .5) / 60, h * .89); g.lineTo(w * (i + .5) / 60, h * .97); g.stroke(); }
+}
+function tennis(S, G) { // Pharaohs' Club: three courts side by side, wrapped in green netting
+  const X = 6036.4, Z = -7576.4, a = Math.atan2(-33.4, 5), W = 54.4, L = 34.6, H = 5.2, c = Math.cos(a), s = Math.sin(a), P = (u, v) => [X + c * u - s * v, Z + s * u + c * v]; // u along a court, v across
+  const cv = document.createElement('canvas'); cv.width = 1740; cv.height = 1108; const g = cv.getContext('2d'), k = 32; g.fillStyle = '#2f6b45'; g.fillRect(0, 0, 1740, 1108); // a third-size bay per court
+  for (let i = 0; i < 3; i++) { g.save(); g.translate(1740 * (i + .5) / 3, 554); const w = 10.97 * k, l = 23.77 * k; g.fillStyle = '#2b5f93'; g.fillRect(-w / 2, -l / 2, w, l); g.strokeStyle = '#f3f3ee'; g.lineWidth = 2.6; const r = (x, y, p, q) => g.strokeRect(x * k, y * k, p * k, q * k); r(-5.485, -11.885, 10.97, 23.77); r(-4.115, -11.885, 8.23, 23.77); r(-4.115, -6.4, 8.23, 12.8); g.beginPath(); g.moveTo(0, -6.4 * k); g.lineTo(0, 6.4 * k); g.stroke(); g.restore(); }
+  const ct = new THREE.CanvasTexture(cv); ct.colorSpace = THREE.SRGBColorSpace; ct.anisotropy = 8;
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2).rotateY(-(a - Math.PI / 2)).translate(X, 0, Z), new THREE.MeshStandardMaterial({ map: ct, roughness: .95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); fl.renderOrder = -8; fl.receiveShadow = true; G.add(fl);
+  // woven net: solid enough to screen the courts, open enough to see through close up
+  const nc = document.createElement('canvas'); nc.width = nc.height = 128; const n = nc.getContext('2d'); n.fillStyle = 'rgba(22,104,58,.72)'; n.fillRect(0, 0, 128, 128); n.strokeStyle = 'rgba(12,74,40,.98)'; n.lineWidth = 3; for (let i = 0; i < 128; i += 8) { n.beginPath(); n.moveTo(i, 0); n.lineTo(i, 128); n.moveTo(0, i); n.lineTo(128, i); n.stroke(); }
+  const net = (w, h, op) => { const t = new THREE.CanvasTexture(nc); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 2, h / 2); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ map: t, transparent: true, opacity: op, roughness: 1, side: THREE.DoubleSide, depthWrite: false }); };
+  const side = (u0, v0, u1, v1) => { const A = P(u0, v0), B = P(u1, v1), l = Math.hypot(B[0] - A[0], B[1] - A[1]), an = Math.atan2(B[1] - A[1], B[0] - A[0]), N = Math.round(l * 1.2), ge = new THREE.PlaneGeometry(l, H, N, 4), p = ge.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 1.9) * .07 * (1 - Math.abs(p.getY(i)) / H)); ge.computeVertexNormals(); const m = new THREE.Mesh(ge.rotateY(-an).translate((A[0] + B[0]) / 2, H / 2 + .05, (A[1] + B[1]) / 2), net(l, H, 1)); m.renderOrder = 9; m.castShadow = m.receiveShadow = true; G.add(m);
+    for (let i = 0, q = Math.round(l / 4.5); i <= q; i++) { const x = A[0] + (B[0] - A[0]) * i / q, z = A[1] + (B[1] - A[1]) * i / q; S.push(paint(new THREE.CylinderGeometry(.06, .06, H + .15, 6).translate(x, H / 2, z), 0x2a5a3c)); } for (const y of [.1, H]) S.push(strut([A[0], y, A[1]], [B[0], y, B[1]], .045, 0x2a5a3c, null, 5)); };
+  const u = L / 2, v = W / 2; side(-u, -v, u, -v); side(u, -v, u, v); side(u, v, -u, v); side(-u, v, -u, -v);
+  { const ge = new THREE.PlaneGeometry(W, L, 24, 16).rotateX(-Math.PI / 2), p = ge.attributes.position; for (let i = 0; i < p.count; i++) { const fx = Math.abs(((p.getX(i) / W + .5) * 3) % 1 - .5) * 2; p.setY(i, -.9 * (1 - fx * fx) * (1 - (2 * p.getZ(i) / L) ** 2)); } ge.computeVertexNormals(); const m = new THREE.Mesh(ge.rotateY(-(a - Math.PI / 2)).translate(X, H + .1, Z), net(W, L, .55)); m.renderOrder = 10; G.add(m); } // light net overhead
+  for (let i = -1; i <= 1; i++) { const q = P(0, i * W / 3), e = r => P(0, i * W / 3 + r), A = e(-6.4), B = e(6.4); for (const w of [A, B]) S.push(paint(new THREE.CylinderGeometry(.05, .05, 1.1, 6).translate(w[0], .55, w[1]), 0x1d2124)); S.push(strut([A[0], 1.0, A[1]], [B[0], 1.0, B[1]], .045, 0xf2f2ee, null, 4), paint(new THREE.BoxGeometry(.03, .85, 12.8).rotateY(-a).translate(q[0], .52, q[1]), 0x20282a)); }
+  for (const e of [-1, 1]) for (let i = 0; i < 4; i++) { const q = P(e * (u - .35), -v + W * i / 3 + (i === 0 ? .4 : i === 3 ? -.4 : 0)); S.push(paint(new THREE.CylinderGeometry(.09, .13, 10, 8).translate(q[0], 5, q[1]), 0x8c9296), paint(new THREE.BoxGeometry(.5, .35, 1.5).rotateY(-a).translate(q[0] - c * e * .3, 10, q[1] - s * e * .3), 0xdfe4e6, 0xfff1d0)); }
 }
 function courtyard(G, ring, graph) { // block paving, planted islands and cycads
   const sh = new THREE.Shape(); for (let i = 0; i < ring.length; i += 2) i ? sh.lineTo(ring[i], -ring[i + 1]) : sh.moveTo(ring[i], -ring[i + 1]);
@@ -215,6 +231,15 @@ function statues(S, Q, G, rp, plane, graph) {
   }
   { // east drive-through: queens on the piers, tall relief pylon beside it
     const a = Math.atan2(-.76, .65), at = frame(6093, -7393, a); for (const s of [-1, 1]) add(queen(), at(1.2, s * 5.2), a, .95, .3); const p = at(.6, -13); rp(p[0], p[1], a); const reg = canvasMat(640, 800, registers), q = at(.6, -13 + 5.05); plane(4, 13, reg, q[0], 9.2, q[1], a + Math.PI / 2, Math.atan(.9 / 17.5));
+  }
+  { // the roundabout between the mall and the Sofitel: replica of the Luxor obelisk of Paris, gold tip, gold-painted island
+    const x = 5953.2, z = -7549, a = -.64, r = 12, P = l => S.push(...put(l, x, 0, z, a)), GILT = 0xdc9a14, W = 0x8f8a80;
+    const isl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .22, 72).translate(x, .1, z), new THREE.MeshStandardMaterial({ color: GILT, roughness: .4, metalness: .3, emissive: 0x3a2400, envMapIntensity: 1 })); isl.receiveShadow = true; isl.name = 'gold roundabout'; G.add(isl);
+    for (let i = 0; i < 48; i++) { const q = i / 48 * Math.PI * 2; S.push(paint(new THREE.BoxGeometry(.32, .3, r * Math.PI * 2 / 48 + .02).rotateY(-q).translate(x + Math.cos(q) * r, .15, z + Math.sin(q) * r), i & 1 ? 0x1d1d1c : 0xe9c23a)); }
+    P([boxAt(8.4, .45, 8.4, 0, .4, 0, W), boxAt(7.2, .45, 7.2, 0, .85, 0, W), boxAt(6, .5, 6, 0, 1.3, 0, W), frustum(2.1, 2.1, 1.95, 1.95, 4.6, 0xa39d92).translate(0, 1.5, 0), boxAt(4.7, .5, 4.7, 0, 6.3, 0, W), boxAt(4, .6, 4, 0, 6.8, 0, W),
+      frustum(1.5, 1.5, 1.02, 1.02, 23, 0x86602a, 0x3a2408).translate(0, 7.1, 0), paint(new THREE.ConeGeometry(1.02 * Math.SQRT2, 3, 4).rotateY(Math.PI / 4).translate(0, 31.6, 0), 0xf0b640, 0x5a3a0c)]);
+    const m = canvasMat(384, 3072, (g, w, h) => { g.strokeStyle = '#f0c56c'; for (let i = 0; i < 3; i++) column(g, w * (.18 + i * .32), 20, h - 40, w * .27, i * 2 + 3, i === 1); }); for (let i = 0; i < 4; i++) { const q = a + i * Math.PI / 2, d = 1.26 + .03; plane(2.05, 22.2, m, x + Math.cos(q) * d, 18.6, z + Math.sin(q) * d, q, Math.atan(.48 / 23)); }
+    for (let i = 0; i < 4; i++) { const q = a + Math.PI / 4 + i * Math.PI / 2; S.push(paint(new THREE.CylinderGeometry(.25, .3, .4, 10).translate(x + Math.cos(q) * 7.5, .4, z + Math.sin(q) * 7.5), 0x2a2c2e, 0xffd9a0)); }
   }
   needle(6171, -7323, -.79, 28, 3.3, 0x86695a, '#7a5548');                       // the obelisk on the corner by Raffles
   const sg = canvasMat(1536, 420, (g, w, h) => { g.fillStyle = '#9a7434'; g.font = `800 ${h * .98}px "Gill Sans","Futura","Century Gothic",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; [...'WAFI'].forEach((c, i) => g.fillText(c, w * [.18, .47, .73, .93][i], h * .54)); });

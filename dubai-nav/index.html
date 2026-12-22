@@ -29,6 +29,22 @@
       <button data-t="sunset" aria-pressed="false" aria-label="Sunset" title="Sunset"><svg viewBox="0 0 24 24"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v5M9 6.5l3 3 3-3M4 11l2 1.5M20 11l-2 1.5M7 21.5h10"/></svg></button>
       <button data-t="night" aria-pressed="false" aria-label="Night" title="Night"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></button>
     </div>
+    <button id="eye" class="round" aria-label="Choose what is shown" title="Choose what is shown" aria-expanded="false" aria-controls="show"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></button>
+  </div>
+  <div id="show" role="group" aria-label="Choose what is shown" hidden>
+    <button id="clear" class="blue">Hide everything</button>
+    <p>Tap the view or press H to bring it back.</p>
+    <ul>
+      <li><button role="switch" data-s="speed" aria-checked="true">Speed and street<i></i></button></li>
+      <li><button role="switch" data-s="turn" aria-checked="true">Directions<i></i></button></li>
+      <li><button role="switch" data-s="line" aria-checked="true">Blue route line<i></i></button></li>
+      <li><button role="switch" data-s="trip" aria-checked="true">Arrival and trip controls<i></i></button></li>
+      <li><button role="switch" data-s="labels" aria-checked="true">Place names on the map<i></i></button></li>
+      <li><button role="switch" data-s="views" aria-checked="true">Reality, Map, Calm buttons<i></i></button></li>
+      <li><button role="switch" data-s="tod" aria-checked="true">Day and night buttons<i></i></button></li>
+      <li><button role="switch" data-s="nav" aria-checked="true">Navigate button<i></i></button></li>
+      <li><button role="switch" data-s="glance" aria-checked="true">Look toward the airport in passing<i></i></button></li>
+    </ul>
   </div>
 
   <div id="mapctl" role="group" aria-label="Map controls">

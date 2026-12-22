@@ -83,6 +83,23 @@ input::-webkit-search-cancel-button{display:none}
 [data-mode=calm][data-tod=night] #stage{background:#0b0d10}
 [data-mode=calm] #drive{left:50%;top:44%;transform:translate(-50%,-50%);background:none;box-shadow:none;width:min(440px,90%)}
 [data-mode=calm] .speed output{font-size:clamp(110px,24vw,170px)}
+/* what is shown: each item can be switched off, or everything at once */
+.round{width:48px;height:48px;border-radius:50%;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.14);flex:none}
+#eye[aria-expanded=true]{background:var(--press);color:var(--pressed)}
+#show{position:absolute;right:var(--g);top:calc(var(--g) + 58px);width:min(310px,calc(100% - 2*var(--g)));max-height:calc(100% - 2*var(--g) - 70px);overflow-y:auto;background:var(--card);background:color-mix(in srgb,var(--card),var(--pressed) 90%);border-radius:18px;padding:12px;box-shadow:0 12px 44px rgba(0,0,0,.3);z-index:3}
+#show .blue{width:100%}
+#show p{color:var(--sub);font-size:14px;padding:8px 8px 6px}
+#show ul{list-style:none}
+#show li button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;padding:0 8px}
+#show i{flex:none;width:42px;height:26px;border-radius:13px;background:var(--sub);position:relative;transition:background .15s}
+#show i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+#show [aria-checked=true] i{background:var(--blue)}
+#show [aria-checked=true] i::after{transform:translateX(16px)}
+:root:not([data-mode=calm])[data-hide~=speed] .speed,:root:not([data-mode=calm])[data-hide~=speed] #road,:root:not([data-mode=calm])[data-hide~=turn] #turn,:root:not([data-mode=calm])[data-hide~=speed][data-hide~=turn] #drive,[data-hide~=trip] #trip,[data-hide~=views] .views,[data-hide~=labels] #labels,[data-hide~=tod] .seg,[data-hide~=nav] #where{display:none!important}
+[data-hide~=speed] #turn{border-top:0;margin-top:0;padding-top:0}
+[data-hide~=views] footer{justify-content:flex-end}
+[data-hide~=nav] #tools{margin-left:auto}
+[data-clear] #stage>:not(#view):not(#toast):not(#load){display:none!important}
 @media(max-width:960px){.to{display:none}#trip{gap:12px;padding-left:16px}dl{gap:14px}.views button{min-width:58px;padding:7px 8px}}
 @media(max-width:620px){
  footer{flex-direction:column-reverse;align-items:stretch;gap:8px}
@@ -100,4 +117,5 @@ input::-webkit-search-cancel-button{display:none}
  #credit{font-size:9px}
 }
 @media(max-height:520px){#drive{padding:8px 14px;width:260px}.speed output{font-size:38px}#turn{margin-top:6px;padding-top:8px}#mapctl{top:46%}}
-@media(prefers-reduced-motion:reduce){#load{transition:none}}
+@media(max-width:375px){#where{font-size:0;gap:0;padding:0;width:48px;justify-content:center}}
+@media(prefers-reduced-motion:reduce){#load,#show i,#show i::after{transition:none}}

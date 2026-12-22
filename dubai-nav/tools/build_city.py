@@ -394,6 +394,8 @@ def guess(i):
 CUSTOM={'burj khalifa':0,'burj al arab':0,'museum of the future':0,'dubai frame':0,'cayan tower':0,'ain dubai':0}
 cust={}; est=0
 tiles=C.defaultdict(list); sky=[]; TS=1500; roofs=[]
+APT={'5636c773':22,'d4cda266':10,'5005d481':7,'b68c482c':7.5,'a212b824':8}   # Concourse D, Terminal 1, Terminal 3 and its roof, west pier
+LANDSIDE=shapely.Polygon([(8900,-9760),(9973,-8985),(10300,-9000),(10250,-9450),(9900,-9700),(9680,-9380),(9078,-9800)])
 def bclass(x,H,a,i):
   c=x['class'] or '';s=x['subtype'] or ''; r=hsh(x['id'])%100
   if c in('roof','carport'): return 5
@@ -442,11 +444,22 @@ for i,x in enumerate(B):
     cust[ln]=dict(f=round(math.atan2(far[1],far[0]),4),ring=np.round(V,1).ravel().tolist(),x=round(float(cen[i][0]),1),z=round(float(cen[i][1]),1),a=round(math.atan2(e[0][1],e[0][0]),4),l=round(float(np.hypot(*e[0])),1),w=round(float(np.hypot(*e[1])),1)); continue
   cur=i
   # Wafi is modelled by hand in js/wafi.js: keep the mall and podium as plain stone blocks, drop what the model replaces
+  if x['id'][:8] in('27da931c','e0edca72','33aee12d') and n.startswith('Concourse'): continue   # modelled in js/airport.js
   if x['id'] in WAFI:
     if WAFI[x['id']]==14 and area[i]>9999: geo[i]=geo[i].difference(shapely.box(6131,-7256,6175,-7203)); cust['wafi']=[np.round([v for p in r.coords for v in p],1).tolist() for r in [geo[i].exterior,*geo[i].interiors]]   # the Raffles porch is modelled
     if WAFI[x['id']]: emit(geo[i],0,WAFI[x['id']],5,1,False,0xd8c6a6)
     continue
   H=hk(x)
+  # airport landside: photographs show it low and open in front of the concourses, so unrecorded heights stay modest
+  if x['id'][:8] in APT: H=APT[x['id'][:8]]
+  elif not H and LANDSIDE.contains(Point(cen[i])):
+    if x['class'] in('carport','roof'):
+      emit(geo[i],3.0,3.35,5,1,False,0xdedcd6); r=geo[i].minimum_rotated_rectangle.buffer(-.5)
+      if r.geom_type=='Polygon' and not r.is_empty:
+        l=r.exterior
+        for d in np.arange(0,l.length,max(8,l.length/12)): q=l.interpolate(d); emit(q.buffer(.16,cap_style='square'),0,3.0,5,1,False,0x8f9498)
+      continue
+    H=min(guess(i),5.5);est+=1
   if not H: H=guess(i);est+=1
   if shapely.box(5925,-7480,6080,-7340).contains(geo[i]): emit(geo[i],0,min(H,6),5,1,False,0xd8c6a6); continue   # pavilions in the mall's courtyard
   if n=='Emirates Towers': pass

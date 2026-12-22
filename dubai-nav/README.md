@@ -5,6 +5,8 @@ A lifelike 3D driving map of Dubai that runs in the browser, inspired by the Rea
 - **Real city**: about 220,000 building footprints, the routable street network, bridges, the Metro and Palm monorail, from the Palm and Dubai Marina to Deira and DXB Airport (about 32 x 27 km).
 - **Opening trip**: from the courtyard of Wafi Mall, past Raffles, over Al Garhoud Bridge to DXB Terminal 3 (9.6 km).
 - **Wafi**: Raffles Dubai, The Obelisk, both roof pyramids, granite obelisks, seated and standing pharaohs, jackals, queens and wall reliefs, modelled in `js/wafi.js` after photographs.
+- **Airport**: Concourses A, B and C, the gate bridges and the control tower, modelled in `js/airport.js`. The camera glances at them in passing (can be switched off).
+- **Clear view**: the eye button hides any item on its own, or everything at once. Tap the view or press `H` to bring it back.
 - **Your car**: a grey Lexus LX 600 with the full-width rear light bar and plate Dubai Q 89990.
 - **Traffic**: cars follow, yield and never overlap.
 - **Views**: Reality (chase camera), Map (3D aerial, tap anywhere to drive there), Calm (speed and next turn only).
@@ -20,8 +22,9 @@ Keys: `1` `2` `3` views, `/` search, space pause, arrows and `+` `-` in Map. Dra
 - Footprints, streets, names, one-way rules and most turn restrictions are real data. Where no speed limit is recorded, a typical one for the road type is used.
 - Only about 18,000 of the buildings have a recorded height or floor count. The rest are estimated from size, land use and neighbours. Facades are procedural, not photographs.
 - Lane counts are estimated from road class and spacing. Tunnels are drawn at ground level.
-- Burj Khalifa, Burj Al Arab, Museum of the Future, Dubai Frame, Cayan Tower, Ain Dubai and Wafi are modelled by hand.
+- Burj Khalifa, Burj Al Arab, Museum of the Future, Dubai Frame, Cayan Tower, Ain Dubai, Wafi and the airport concourses are modelled by hand.
 - At Wafi, the pyramids, tower and hotel were placed by matching a hotel photograph to the map. The statues were placed by eye from photographs, so their exact spots, sizes and carvings are approximate. A few that would have stood in a traffic lane are left out.
+- The concourses follow their mapped footprints; their height, the control tower's position and the low buildings in front of them are estimates. The obelisk's place and height on the Wafi roundabout come from a hotel photograph; its pedestal, the shade of gold and the court netting are approximations.
 - Road and bridge heights are estimated.
 - Traffic is simulated, and signals do not stop cars. This is a demo: do not rely on it for driving.
 

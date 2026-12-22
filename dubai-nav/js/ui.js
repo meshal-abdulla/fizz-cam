@@ -33,7 +33,16 @@ export class UI {
     on('gps', () => { const a = $('gps').getAttribute('aria-pressed') !== 'true'; $('gps').setAttribute('aria-pressed', a); app.gps(a); });
     $('q').addEventListener('input', () => this.results()); $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = $('list').querySelector('button'); b && b.click(); } }); $('search').addEventListener('keydown', e => { if (e.key === 'Escape') this.closeSearch(); });
     $('list').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { this.closeSearch(); this.go(this.shown[+b.dataset.i]); } });
+    // what is shown
+    const root = document.documentElement; try { this.off = new Set(JSON.parse(localStorage.getItem('dxb-hide') || '[]').filter(k => document.querySelector(`[data-s="${k}"]`))); } catch { this.off = new Set(); }
+    const sync = () => { root.dataset.hide = [...this.off].join(' '); for (const b of document.querySelectorAll('[data-s]')) b.setAttribute('aria-checked', !this.off.has(b.dataset.s)); try { localStorage.setItem('dxb-hide', JSON.stringify([...this.off])); } catch { } }; sync();
+    for (const b of document.querySelectorAll('[data-s]')) b.addEventListener('click', () => { const k = b.dataset.s; this.off.has(k) ? this.off.delete(k) : this.off.add(k); sync(); });
+    on('eye', () => this.menu($('show').hidden)); on('clear', () => this.clear(true));
     this.onMode('reality');
+  }
+  menu(open) { $('show').hidden = !open; $('eye').setAttribute('aria-expanded', open); if (open) $('clear').focus({ preventScroll: true }); }
+  clear(on) { // everything off: only the view stays
+    if (on === !!this.cleared) return; this.cleared = on; this.menu(false); if (on) { $('offer').hidden = true; if (this.app.mode === 'calm') this.app.setMode('reality'); document.documentElement.dataset.clear = ''; this.toast('Tap the view to bring everything back'); } else { delete document.documentElement.dataset.clear; $('toast').hidden = true; $('eye').focus({ preventScroll: true }); }
   }
   press(sel, b) { for (const x of document.querySelectorAll(sel)) x.setAttribute('aria-pressed', x === b); }
   go(p) { if (!p) return; if (this.app.setDest(p)) { this.recent = [{ name: p.name, cat: p.cat, x: p.x, z: p.z }, ...this.recent.filter(r => r.name !== p.name)].slice(0, 5); try { localStorage.setItem('dxb-recent', JSON.stringify(this.recent)); } catch { } } }
@@ -54,6 +63,7 @@ export class UI {
   onRoute(r) { $('turn').hidden = !r; $('trip').hidden = !r; this.lm = null; if (r) $('dname').textContent = r.dest.name; }
   arrive(d) { this.say('You have arrived at ' + d.name); this.toast('You have arrived at ' + d.name); }
   tick(a, now) {
+    const line = !!a.route && !this.cleared && !this.off.has('line'); if (a.ribbon) a.ribbon.visible = line; a.pin.visible = line;
     const set = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; }; set('spd', String(Math.round(a.ego.v * 3.6))); $('play').dataset.on = a.playing; $('play').setAttribute('aria-label', a.playing ? 'Pause drive' : 'Resume drive');
     const r = a.route, p = a.ego.p; $('lim').hidden = !r; if (!r || !p) { set('road', 'Parked'); return; }
     set('lim', String(p.leg.e.sp)); set('road', clean(this.G.names[p.leg.e.nm]) || (p.leg.e.link ? 'Ramp' : 'Local road'));
