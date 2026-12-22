@@ -412,11 +412,15 @@ for i,j in zip(_b.tolist(),_e.tolist()):
   e=edges[j]
   if not e['tun'] and e['lv']<=0 and max(h[e['a']],h[e['b']])<4 and lines[j].intersection(geo[i]).length>3: under[i].append(j)
 print('buildings over a street',len(under))
+# covered car park of the Pharaohs' Club, open to the drive under the Pyramids building (frame shared with js/parking.js)
+_a=math.atan2(-58.1,-50.1); GYM=Polygon([(6003.3+math.cos(_a)*u-math.sin(_a)*v,-7461.8+math.sin(_a)*u+math.cos(_a)*v) for u,v in ((7,3),(72,3),(72,16.9),(7,16.9))])
 def emit(g,h0,h1,st,seed,tall,col=0):
   if h0==0 and cur in under:
     lane=shapely.unary_union([lines[j].buffer(edges[j]['w']/2+1.3,cap_style='square') for j in under[cur]])
     if h1>7.5: emit1(g,6.2,h1,st,seed,tall,col); h1=6.2
     g=g.difference(lane)
+    bay=g.intersection(GYM)
+    if bay.area>50: emit1(bay,5,h1,st,seed,tall,col); g=g.difference(GYM)
   emit1(g,h0,h1,st,seed,tall,col)
 def emit1(g,h0,h1,st,seed,tall,col=0):
   for p in polys(g):

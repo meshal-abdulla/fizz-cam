@@ -32,11 +32,37 @@ export function buildParking(G) {
       }
     }
   }
+  const sign = gymParking(S, cars, rects); g.add(sign);
   const m = new THREE.Mesh(merge(S), propMaterial({ roughness: .8, metalness: .05, name: 'conc' })), f = new THREE.Mesh(merge(F), propMaterial({ roughness: .95, metalness: 0, side: THREE.DoubleSide, name: 'fabric' })); for (const o of [m, f]) { o.castShadow = o.receiveShadow = true; g.add(o); }
   const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), sh = contactShadows(cars[0].length + cars[1].length); let k = 0;
   cars.forEach((l, i) => { const o = new THREE.InstancedMesh(vehicle(i ? 'suv' : 'sedan'), PARKED, l.length); l.forEach(([x, z, h, col], j) => { q.setFromAxisAngle(Y, -h); o.setMatrixAt(j, M4.compose(v.set(x, .045, z), q, one)); o.setColorAt(j, new THREE.Color(col)); sh.setMatrixAt(k++, M4.compose(v.set(x, .075, z), q, new THREE.Vector3(5.5, 1, 2.6))); }); o.castShadow = o.receiveShadow = true; o.computeBoundingSphere(); g.add(o); }); sh.count = k; g.add(sh);
   const blocks = (x, z) => rects.some(r => { const dx = x - r.x, dz = z - r.z, u = dx * r.c + dz * r.s, w = (-dx * r.s + dz * r.c) * r.sd; return u > r.u0 && u < r.u1 && w > r.v0 && w < r.v1; });
   return { g, blocks, cars: k };
+}
+// Pharaohs' Club members' car park: under the Pyramids building, open to the drive on its right just before the gold roundabout.
+// Same frame as GYM in tools/build_city.py: u along the drive, v to its right.
+function gymParking(S, cars, rects) {
+  const x0 = 6003.3, z0 = -7461.8, a = Math.atan2(-58.1, -50.1), c = Math.cos(a), s = Math.sin(a), P = (u, v) => [x0 + c * u - s * v, z0 + s * u + c * v], U0 = 7, U1 = 72, V0 = 3.6, V1 = 16.7, IN = [9.5, 16.5], OUT = [62.5, 69.5];
+  const box = (w, h, d, u, v, y, hex, glow) => { const p = P(u, v); S.push(paint(new THREE.BoxGeometry(w, h, d).rotateY(-a).translate(p[0], y, p[1]), hex, glow)); }, um = (U0 + U1) / 2;
+  box(U1 - U0, .04, V1 - V0, um, (V0 + V1) / 2, .025, 0x8b8a86); for (const [p, q] of [IN, OUT]) box(q - p, .04, 1.4, (p + q) / 2, 3.1, .03, 0x77767a);   // painted concrete, dropped kerbs at both gates
+  box(U1 - U0, 5, .12, um, V1 + .1, 2.5, 0xd9cdb2); box(U1 - U0, .3, .06, um, V1, 1.1, 0x9b7a2c);
+  const post = (u, v) => { box(.5, 5, .5, u, v, 2.5, 0xd9cdb2); box(.64, .3, .64, u, v, 4.8, 0xc9a24a); box(.54, .9, .54, u, v, .5, 0x1d1d1f); box(.56, .22, .56, u, v, .62, 0xf0c020); };
+  // one row of bays on each side of a single lane; the side to the drive is open, with columns only
+  const row = (b0, n, v0, seed, nose) => { for (let i = 0; i <= n; i++) box(.1, .02, 4.8, b0 + i * W, v0 + 2.4, .055, 0xf2f0e8);
+    for (let i = 0; i < n; i++) { box(1.7, .1, .16, b0 + (i + .5) * W, nose < 0 ? v0 + .45 : v0 + 4.35, .1, 0xe8c12a); if (rnd(i + seed) > .84) continue; cars[rnd(i + seed + .3) < .62 ? 1 : 0].push([...P(b0 + (i + .5) * W, v0 + 2.45), a + (rnd(i + seed + .6) < .3 ? -nose : nose) * Math.PI / 2, COL[rnd(i + seed + 1.4) * COL.length | 0]]); } };
+  const W = 2.72, FA = 17.6, NF = 16, BA = 8.3; row(FA, NF, V0, 700.2, -1); row(BA, 23, V1 - 4.85, 400.2, 1);
+  for (let i = 0; i <= NF; i += 4) post(FA + i * W, V0 + .45); for (const u of [U0 + .3, U1 - .3]) post(u, V0 + .45); for (let i = 4; i < 23; i += 4) post(BA + i * W, V1 - .3);
+  for (const [p, q] of [IN, OUT]) { // barrier gate: kiosk, housing, striped arm
+    const g0 = p + .9, v = V0 + .5; box(.75, 1.1, .5, g0, v, .6, 0xe9e9e6); box(.79, .12, .54, g0, v, 1.18, 0x1f5fc4); for (let k = 0; k < 9; k++) box(.52, .11, .06, g0 + .6 + k * .52, v - .05, 1, k % 2 ? 0xc8202b : 0xf6f6f2, k % 2 ? 0x601010 : null); box(.1, 1, .1, g0 + 5.1, v, .5, 0x2a2c2f);
+    box(.36, 1.35, .3, p + .5, v - .9, .7, 0x2a2c2f); box(.3, .3, .32, p + .5, v - .9, 1.15, 0x4fa3ff, 0x2f6fc0); }
+  for (let u = 11; u < U1 - 2; u += 5) box(1.5, .07, .16, u, 10, 4.94, 0xffffff, 0xfff3da); // strip lights
+  for (const u of [22, 40, 56]) { const p = P(u, 10.1); S.push(paint(new THREE.BoxGeometry(1.6, .02, .16).rotateY(-a).translate(p[0], .055, p[1]), 0xf2f0e8)); for (const k of [-1, 1]) { const q = P(u + .55, 10.1 + k * .28); S.push(paint(new THREE.BoxGeometry(.8, .02, .16).rotateY(-a + k * .7).translate(q[0], .055, q[1]), 0xf2f0e8)); } }
+  rects.push({ x: x0, z: z0, c, s, sd: 1, u0: U0, u1: U1, v0: V0 + .1, v1: V1 }); for (const [p, q] of [IN, OUT]) rects.push({ x: x0, z: z0, c, s, sd: 1, u0: p, u1: q, v0: 2, v1: 6 });
+  const g = new THREE.Group(), face = (w, h, u, v, y, dir, draw) => { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024 * h / w; draw(cv.getContext('2d'), 1024, cv.height); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .35, roughness: .6 })), p = P(u, v); m.rotation.y = Math.PI / 2 - dir; m.position.set(p[0], y, p[1]); g.add(m); };
+  const pbox = (x, w, h, r) => { x.fillStyle = '#1f5fc4'; x.fillRect(r[0], r[1], r[2], r[2]); x.fillStyle = '#fff'; x.font = `700 ${r[2] * .82}px Arial`; x.textAlign = 'center'; x.fillText('P', r[0] + r[2] / 2, r[1] + r[2] * .8); };
+  const name = (x, w, h) => { x.fillStyle = '#16181b'; x.fillRect(0, 0, w, h); x.strokeStyle = '#c9a24a'; x.lineWidth = 8; x.strokeRect(10, 10, w - 20, h - 20); pbox(x, w, h, [32, h * .18, h * .64]); x.fillStyle = '#e8c674'; x.textAlign = 'center'; const m = (w + h * .75) / 2; x.font = `700 ${h * .3}px "Times New Roman",serif`; x.fillText('نادي الفراعنة', m, h * .4); x.font = `700 ${h * .29}px "Times New Roman",serif`; x.fillText('PHARAOHS’ CLUB', m, h * .78, w - h - 40); };
+  face(5.4, .98, (IN[0] + IN[1]) / 2, 2.93, 5.6, a - Math.PI / 2, name);                                       // above the gateway, facing the drive
+  return g;
 }
 const PARKED = carMaterial();   // parked: the shared body material, with lamps dark
 PARKED.emissiveIntensity = 0;

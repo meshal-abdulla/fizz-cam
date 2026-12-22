@@ -1,6 +1,7 @@
 // Interface: turn card, trip bar, search, view switcher, labels, voice.
 import * as THREE from 'three';
 import { clean } from './nav.js';
+import { Radio } from './radio.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const km = m => m < 950 ? Math.max(0, m < 100 ? Math.round(m / 10) * 10 : Math.round(m / 50) * 50) + ' m' : (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
@@ -37,17 +38,17 @@ export class UI {
     const root = document.documentElement; try { this.off = new Set(JSON.parse(localStorage.getItem('dxb-hide') || '[]').filter(k => document.querySelector(`[data-s="${k}"]`))); } catch { this.off = new Set(); }
     const sync = () => { root.dataset.hide = [...this.off].join(' '); for (const b of document.querySelectorAll('[data-s]')) b.setAttribute('aria-checked', !this.off.has(b.dataset.s)); try { localStorage.setItem('dxb-hide', JSON.stringify([...this.off])); } catch { } }; sync();
     for (const b of document.querySelectorAll('[data-s]')) b.addEventListener('click', () => { const k = b.dataset.s; this.off.has(k) ? this.off.delete(k) : this.off.add(k); sync(); });
-    on('eye', () => this.menu($('show').hidden)); on('clear', () => this.clear(true));
+    this.radio = new Radio(this); on('fm', () => { this.menu(false); this.radio.menu($('radio').hidden); }); on('eye', () => { this.radio.menu(false); this.menu($('show').hidden); }); on('clear', () => this.clear(true));
     this.onMode('reality');
   }
   menu(open) { $('show').hidden = !open; $('eye').setAttribute('aria-expanded', open); if (open) $('clear').focus({ preventScroll: true }); }
   clear(on) { // everything off: only the view stays
-    if (on === !!this.cleared) return; this.cleared = on; this.menu(false); if (on) { $('offer').hidden = true; if (this.app.mode === 'calm') this.app.setMode('reality'); document.documentElement.dataset.clear = ''; this.toast('Tap the view to bring everything back'); } else { delete document.documentElement.dataset.clear; $('toast').hidden = true; $('eye').focus({ preventScroll: true }); }
+    if (on === !!this.cleared) return; this.cleared = on; this.menu(false); this.radio.menu(false); if (on) { $('offer').hidden = true; if (this.app.mode === 'calm') this.app.setMode('reality'); document.documentElement.dataset.clear = ''; this.toast('Tap the view to bring everything back'); } else { delete document.documentElement.dataset.clear; $('toast').hidden = true; $('eye').focus({ preventScroll: true }); }
   }
   press(sel, b) { for (const x of document.querySelectorAll(sel)) x.setAttribute('aria-pressed', x === b); }
   go(p) { if (!p) return; if (this.app.setDest(p)) { this.recent = [{ name: p.name, cat: p.cat, x: p.x, z: p.z }, ...this.recent.filter(r => r.name !== p.name)].slice(0, 5); try { localStorage.setItem('dxb-recent', JSON.stringify(this.recent)); } catch { } } }
   play() { const a = this.app; if (a.arrived) return; a.playing = !a.playing; }
-  openSearch() { $('search').hidden = false; $('q').value = ''; this.results(); $('q').focus(); }
+  openSearch() { this.radio.menu(false); $('search').hidden = false; $('q').value = ''; this.results(); $('q').focus(); }
   closeSearch() { $('search').hidden = true; $('where').focus({ preventScroll: true }); }
   results() {
     const q = $('q').value.trim().toLowerCase(), e = this.app.ego; let r; if (!q) r = [...this.recent.map(x => ({ ...x, rec: 1 })), ...this.top.filter(t => !this.recent.some(x => x.name === t.name))];
@@ -58,7 +59,7 @@ export class UI {
   offer(p) { this.offered = p; $('oname').textContent = p.name; $('ocat').textContent = (p.cat || 'Place') + ' · ' + km(Math.hypot(p.x - this.app.ego.x, p.z - this.app.ego.z)); $('offer').hidden = false; }
   toast(t) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(this.tt); this.tt = setTimeout(() => { e.hidden = true; }, 4200); }
   gpsOff() { $('gps').setAttribute('aria-pressed', false); }
-  say(t) { if (!this.voice) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; speechSynthesis.speak(u); } catch { } }
+  say(t) { if (!this.voice) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.onstart = () => this.radio.duck(true); u.onend = u.onerror = () => this.radio.duck(false); speechSynthesis.speak(u); } catch { } }
   onMode(m) { this.press('[data-view]', document.querySelector(`[data-view=${m}]`)); $('offer').hidden = true; if (m !== 'map') for (const l of this.lab) l.el.style.display = 'none'; }
   onRoute(r) { $('turn').hidden = !r; $('trip').hidden = !r; this.lm = null; if (r) $('dname').textContent = r.dest.name; }
   arrive(d) { this.say('You have arrived at ' + d.name); this.toast('You have arrived at ' + d.name); }

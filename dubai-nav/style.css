@@ -97,9 +97,41 @@ input::-webkit-search-cancel-button{display:none}
 #show [aria-checked=true] i::after{transform:translateX(16px)}
 :root:not([data-mode=calm])[data-hide~=speed] .speed,:root:not([data-mode=calm])[data-hide~=speed] #road,:root:not([data-mode=calm])[data-hide~=turn] #turn,:root:not([data-mode=calm])[data-hide~=speed][data-hide~=turn] #drive,[data-hide~=trip] #trip,[data-hide~=views] .views,[data-hide~=labels] #labels,[data-hide~=tod] .seg,[data-hide~=nav] #where{display:none!important}
 [data-hide~=speed] #turn{border-top:0;margin-top:0;padding-top:0}
+[data-hide~=radio] #fm{display:none!important}
 [data-hide~=views] footer{justify-content:flex-end}
 [data-hide~=nav] #tools{margin-left:auto}
 [data-clear] #stage>:not(#view):not(#toast):not(#load){display:none!important}
+/* FM radio */
+#fm{display:flex;align-items:center;justify-content:center;gap:7px;width:auto;border-radius:24px;padding:0 15px 0 12px;font-weight:600;font-variant-numeric:tabular-nums}
+#fm svg{margin:0}
+#fm[aria-expanded=true]{background:var(--press);color:var(--pressed)}
+#fm[data-live=true]:not([aria-expanded=true]){color:var(--blue)}
+:root[data-tod=night] #fm[data-live=true]:not([aria-expanded=true]){color:#8ab1ff}
+#radio{position:absolute;right:var(--g);top:calc(var(--g) + 58px);width:min(360px,calc(100% - 2*var(--g)));max-height:calc(100% - 2*var(--g) - 70px);display:flex;flex-direction:column;gap:12px;background:var(--card);background:color-mix(in srgb,var(--card),var(--pressed) 90%);border-radius:18px;padding:16px;box-shadow:0 12px 44px rgba(0,0,0,.3);z-index:3}
+.now{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.now strong{font-size:44px;line-height:1;font-weight:500;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.now small{font-size:15px;letter-spacing:0;color:var(--sub);margin-left:6px}
+#rname{font-weight:600;font-size:17px;margin-top:4px}
+#rstate{color:var(--sub);font-size:14px}
+#radio[data-state=live] #rstate{color:#0a7a3d}:root[data-tod=night] #radio[data-state=live] #rstate{color:#5fd48f}
+.keys{display:flex;flex:none}.keys svg{fill:currentColor;stroke-width:1.4}
+#rplay{width:52px;height:52px;border-radius:50%;background:var(--blue);color:#fff}
+#rplay[data-on=true] .pl,#rplay[data-on=false] .pa{display:none}
+#rlink{display:block;text-align:center;text-decoration:none;border-radius:10px;padding:11px 14px;white-space:normal}
+.band{position:relative;height:56px;flex:none;margin:0 10px}
+#ticks i{position:absolute;top:0;width:1px;height:14px;background:var(--sub)}#ticks .s{height:8px;opacity:.5}#ticks .l{height:19px}
+#ticks u{position:absolute;top:21px;left:0;transform:translateX(-50%);font:500 13px/1 Figtree,Arial,sans-serif;text-decoration:none;color:var(--sub)}
+#ticks em{position:absolute;top:42px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--blue)}
+#needle{position:absolute;top:-3px;width:3px;height:54px;margin-left:-1.5px;border-radius:2px;background:#d3202a;pointer-events:none}
+#dial{position:absolute;left:-10px;width:calc(100% + 20px);top:0;height:56px;margin:0;opacity:0;cursor:ew-resize;touch-action:none}
+.band:focus-within{outline:3px solid var(--blue);outline-offset:4px;border-radius:6px}
+#vol{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--sub)}#rvol{flex:1;height:28px;accent-color:var(--blue);margin:0}
+#stations{list-style:none;overflow-y:auto;margin:0 -8px -8px;min-height:104px}
+#stations button{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:4px 10px;min-height:48px}
+#stations b{width:54px;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+#stations small{display:block;font-size:13px;opacity:.75}
+@media(max-width:620px){#where{font-size:0;gap:0;padding:0;width:48px;justify-content:center}}
+@media(max-height:520px){#radio{gap:6px;padding:10px 14px}.now strong{font-size:32px}#stations{min-height:60px}}
 @media(max-width:960px){.to{display:none}#trip{gap:12px;padding-left:16px}dl{gap:14px}.views button{min-width:58px;padding:7px 8px}}
 @media(max-width:620px){
  footer{flex-direction:column-reverse;align-items:stretch;gap:8px}
@@ -117,5 +149,4 @@ input::-webkit-search-cancel-button{display:none}
  #credit{font-size:9px}
 }
 @media(max-height:520px){#drive{padding:8px 14px;width:260px}.speed output{font-size:38px}#turn{margin-top:6px;padding-top:8px}#mapctl{top:46%}}
-@media(max-width:375px){#where{font-size:0;gap:0;padding:0;width:48px;justify-content:center}}
 @media(prefers-reduced-motion:reduce){#load,#show i,#show i::after{transition:none}}
