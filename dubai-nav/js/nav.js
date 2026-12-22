@@ -89,7 +89,7 @@ export class Route {
     const sm = (A, w) => { const o = A.slice(), c = [0]; for (const v of A) c.push(c.at(-1) + v); for (let i = 0; i < A.length; i++) { const k = Math.min(w, i, A.length - 1 - i); o[i] = (c[i + k + 1] - c[i - k]) / (2 * k + 1); } return o; };
     const of2 = sm(sm(off, 9), 9), X = [], Z = [];
     for (let i = 0; i < P.length; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; X.push(P[i][0] - dz / l * of2[i]); Z.push(P[i][1] + dx / l * of2[i]); }
-    this.X = sm(sm(X, 2), 2); this.Z = sm(sm(Z, 2), 2); this.Y = sm(P.map(p => p[2]), 3); this.leg = P.map(p => p[3]);
+    this.X = sm(sm(X, 2), 1); this.Z = sm(sm(Z, 2), 1); this.Y = sm(P.map(p => G.near(p[0], p[1], 6).reduce((y, c) => { const e = G.e[c.e], v = c.d < e.w / 2 && c.t > .1 && c.t < e.L - .1 ? G.at(e.id, c.t).y : -9; return v > y && v - p[2] < 1 ? v : y; }, p[2])), 1); this.leg = P.map(p => p[3]);
     this.S = [0]; for (let i = 1; i < P.length; i++) this.S.push(this.S[i - 1] + Math.hypot(this.X[i] - this.X[i - 1], this.Z[i] - this.Z[i - 1]));
     this.L = this.S.at(-1); const N = P.length;
     // leg / manoeuvre distances in smoothed arc length

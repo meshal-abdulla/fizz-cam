@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as M from './materials.js';
 import { Facades, ringOf, triangulate, merge, paint, boxAt, strut } from './geom.js';
-import { vegetation, lampGeometry, signalGeometry, trainCarGeometry } from './props.js';
+import { vegetation, lampGeometry, signalGeometry, trainCarGeometry, airlinerGeometry } from './props.js';
 import { buildLandmarks } from './landmarks.js';
 
 const hash = n => { n = Math.sin(n * 127.1) * 43758.5453; return n - Math.floor(n); };
@@ -53,12 +53,17 @@ export class World {
     const s = this.scene, add = (m, ro) => { m.renderOrder = ro; s.add(m); return m; };
     const gp = new THREE.PlaneGeometry(90000, 90000, 60, 60).rotateX(-Math.PI / 2); this.ground = add(new THREE.Mesh(gp, M.groundMaterial()), -10); this.ground.receiveShadow = true; this.ground.frustumCulled = false;
     // land-use and water polygons
-    const K = { sand: [0xcdb68c, 2], scrub: [0x7c7a4a, 1], grass: [0x50722f, 1], fairway: [0x5f8a36, 1], paving: [0xb3a690, 3], parking: [0x4b4a48, 5], track: [0xa5532f, 2], pitch: [0x3f7a34, 4], water: [0x000000, 0], pool: [0xffffff, 0] };
+    const K = { sand: [0xcdb68c, 2], scrub: [0x7c7a4a, 1], grass: [0x50722f, 1], fairway: [0x5f8a36, 1], paving: [0xb3a690, 3], parking: [0x4b4a48, 5], track: [0xa5532f, 2], pitch: [0x3f7a34, 4], apron: [0x8f8c84, 5], taxiway: [0x4a4a4a, 5], runway: [0x37383a, 5], water: [0x000000, 0], pool: [0xffffff, 0] };
     const mk = () => ({ p: [], c: [], k: [], x: [] }), L = mk(), W = mk(), col = new THREE.Color();
     for (const [kind, rs] of this.D.land.polys) {
       const o = kind === 'water' || kind === 'pool' ? W : L, r = rs.map(ringOf), b = o.p.length / 3, [hx, pt] = K[kind]; col.set(hx);
       const f = triangulate(r); if (!f.length) continue;
       for (const p of r.flat()) { o.p.push(p[0], 0, p[1]); o.c.push(col.r, col.g, col.b); o.k.push(pt); } for (const q of f) o.x.push(b + q);
+    }
+    { // runway paint
+      const q = (x, z, a, l, w) => { const b = L.p.length / 3, c = Math.cos(a), s = Math.sin(a); for (const [u, v] of [[-l, -w], [l, -w], [l, w], [-l, w]]) { L.p.push(x + c * u - s * v, 0, z + s * u + c * v); L.c.push(.62, .62, .6); L.k.push(0); } L.x.push(b, b + 2, b + 1, b, b + 3, b + 2); };
+      for (const [x0, z0, x1, z1] of this.D.land.runways) { const n = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0), c = Math.cos(a), s = Math.sin(a), at = (d, o, l, w) => q(x0 + c * d - s * o, z0 + s * d + c * o, a, l, w);
+        for (let d = 120; d < n - 120; d += 50) at(d, 0, 15, .45); for (const e of [-28, 28]) at(n / 2, e, n / 2, .45); for (const d of [30, n - 30]) for (let o = -24; o <= 24; o += 3.7) if (Math.abs(o) > 2) at(d, o, 15, .9); for (const d of [400, n - 400]) for (const o of [-9, 9]) at(d, o, 25, 3); }
     }
     for (const [o, m, ro] of [[L, M.landMaterial(), -9], [W, M.waterMaterial(), -8]]) {
       const g = new THREE.BufferGeometry(), nn = new Float32Array(o.p.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1;
@@ -70,6 +75,7 @@ export class World {
     for (const f of bl.values()) { const m = new THREE.Mesh(f.geometry(), this.mat.fac); m.castShadow = m.receiveShadow = true; s.add(m); }
     this.landmarks = buildLandmarks(this.city, this.mat.fac); s.add(this.landmarks);
     this.metro();
+    const gates = this.D.land.gates, pl = new THREE.InstancedMesh(airlinerGeometry(), this.mat.prop, gates.length), M4 = new THREE.Matrix4(); gates.forEach((g, i) => pl.setMatrixAt(i, M4.makeRotationY(-g[2]).setPosition(g[0], 0, g[1]))); pl.castShadow = pl.receiveShadow = true; pl.computeBoundingSphere(); s.add(pl);
   }
   metro() {
     const parts = [], con = 0xc2bdb2; this.lines = [];
@@ -135,17 +141,27 @@ export class World {
   build(k, d) {
     const g = new THREE.Group(), det = new THREE.Group(); g.add(det); const [ti, tj] = k.split('_').map(Number), T = this.TS, ox = this.x0 + ti * T, oz = this.z0 + tj * T, G = this.G;
     // occupancy grid (2.5 m) keeps trees and lamps off roads and out of buildings
-    const C = 2.5, N = T / C, occ = new Uint8Array(N * N), mark = (x, z) => { const i = (x - ox) / C | 0, j = (z - oz) / C | 0; if (x >= ox && z >= oz && i < N && j < N) occ[j * N + i] = 1; }, free = (x, z) => { const i = (x - ox) / C | 0, j = (z - oz) / C | 0; return x >= ox && z >= oz && i < N && j < N && !occ[j * N + i]; };
-    const fill = r => { let a = 1e9, b = -1e9; for (const p of r) { a = Math.min(a, p[1]); b = Math.max(b, p[1]); } for (let j = Math.max(0, (a - oz) / C - 1 | 0); j <= Math.min(N - 1, (b - oz) / C + 1); j++) { const z = oz + (j + .5) * C, xs = []; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; if (p[1] > z !== q[1] > z) xs.push(p[0] + (z - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); } xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) for (let x = xs[i] - C; x <= xs[i + 1] + C; x += C) mark(x, z); } };
+    const C = 2, B = 24, N = (T + 2 * B) / C, occ = new Uint8Array(N * N), gx = ox - B, gz = oz - B, mark = (x, z, v = 1) => { const i = (x - gx) / C | 0, j = (z - gz) / C | 0; if (x >= gx && z >= gz && i < N && j < N) occ[j * N + i] |= v; };
+    const inside = (x, z) => x >= ox && z >= oz && x < ox + T && z < oz + T, free = (x, z) => inside(x, z) && !occ[((z - gz) / C | 0) * N + ((x - gx) / C | 0)];
+    // a tree needs a clear verge: no carriageway within 2 m, and never a strip with traffic on both sides (medians, islands)
+    const plant = (x, z) => {
+      if (!free(x, z)) return false; const i = (x - gx) / C | 0, j = (z - gz) / C | 0, road = (a, b) => a >= 0 && b >= 0 && a < N && b < N && occ[b * N + a] & 2;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (road(i + a, j + b)) return false;
+      for (const [dx, dz] of [[1, 0], [0, 1], [.7, .7], [.7, -.7], [.92, .38], [.38, .92], [.92, -.38], [.38, -.92]]) { let p = 0, q = 0; for (let r = 2; r <= 11 && !(p && q); r++) { p ||= road(Math.round(i + dx * r), Math.round(j + dz * r)); q ||= road(Math.round(i - dx * r), Math.round(j - dz * r)); } if (p && q) return false; }
+      return true;
+    };
+    const fill = r => { let a = 1e9, b = -1e9; for (const p of r) { a = Math.min(a, p[1]); b = Math.max(b, p[1]); } for (let j = Math.max(0, (a - gz) / C - 1 | 0); j <= Math.min(N - 1, (b - gz) / C + 1); j++) { const z = gz + (j + .5) * C, xs = []; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; if (p[1] > z !== q[1] > z) xs.push(p[0] + (z - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); } xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) for (let x = xs[i] - C; x <= xs[i + 1] + C; x += C) mark(x, z); } };
     // buildings
     const F = new Facades(); for (const b of d.b) { F.building(b); fill(ringOf(b[4][0])); } for (const b of this.skyBy.get(k) || []) fill(ringOf(b[4][0]));
     if (F.k) { const m = new THREE.Mesh(F.geometry(), this.mat.fac); m.castShadow = m.receiveShadow = true; g.add(m); }
+    // every carriageway that touches this tile, including those that belong to a neighbour
+    const near = new Set(); for (let i = Math.floor((ox - 60) / 120); i <= (ox + T + 60) / 120; i++) for (let j = Math.floor((oz - 60) / 120); j <= (oz + T + 60) / 120; j++) for (const id of G.cell.get(i + '_' + j) || []) near.add(id);
+    for (const id of near) { const e = G.e[id]; for (let i = 0; i < e.p.length - 2; i += 2) { const x = e.p[i], z = e.p[i + 1], dx = e.p[i + 2] - x, dz = e.p[i + 3] - z, l = Math.hypot(dx, dz) || 1, m = Math.ceil(l / 1.6), h = e.w / 2 - .2, c = Math.max(2, Math.ceil(h * 2 / 1.6)); for (let q = 0; q <= m; q++) for (let k = 0; k <= c; k++) { const w = -h + 2 * h * k / c; mark(x + dx * q / m - dz / l * w, z + dz * q / m + dx / l * w, 2); } } }
     // roads, minor first so major markings stay on top
     const E = (this.edgesBy.get(k) || []).slice().sort((a, b) => (b.k + b.link * .5) - (a.k + a.link * .5)), walk = new Ribbon(), flat = new Ribbon(), deck = new Ribbon(), conc = [], H = G.nh, seen = new Set();
     const top = n => { let m = 9; for (const id of this.inc(n)) m = Math.min(m, G.e[id].k); return m; };
     const flag = (e, n) => { if (G.sig.has(n)) return 2; if (G.deg[n] < 3 || e.k < 2) return 0; const m = top(n); let c = 0; for (const id of this.inc(n)) if (G.e[id].k === m) c++; return e.k > m || c > 2 ? 1 : 0; };
     for (const e of E) {
-      for (let i = 0; i < e.p.length - 2; i += 2) { const x = e.p[i], z = e.p[i + 1], dx = e.p[i + 2] - x, dz = e.p[i + 3] - z, l = Math.hypot(dx, dz) || 1, m = Math.ceil(l / 2); for (let q = 0; q <= m; q++) for (let w = -e.w / 2; w <= e.w / 2 + 1; w += 2.4) mark(x + dx * q / m - dz / l * w, z + dz * q / m + dx / l * w); }
       const y0 = H[e.a], y1 = H[e.b], up = y0 > .35 || y1 > .35, fl = flag(e, e.a) + 4 * flag(e, e.b);
       if (!up) { if (e.k < 7 && !(e.link && e.k > 1)) walk.strip(e, e.w / 2 + (e.k < 2 ? 6 : e.k < 5 ? 2.6 : 1.7), 0, 0, fl); }
       for (const n of [e.a, e.b]) { const id = n + (H[n] > .35 ? 'u' : ''); if (G.deg[n] < 2 || seen.has(id)) continue; seen.add(id); let r = 0; for (const i of this.inc(n)) r = Math.max(r, G.e[i].k > 6 && G.deg[n] > 2 ? 0 : G.e[i].w / 2); if (H[n] > .35) deck.disc(G.nx[n], H[n] - .02, G.nz[n], r * .98, r, e.k); else { if (e.k < 7 && e.k > 1) walk.disc(G.nx[n], 0, G.nz[n], r + 1.6, r, e.k); flat.disc(G.nx[n], 0, G.nz[n], r, r, e.k); } }
@@ -158,6 +174,7 @@ export class World {
         for (let q = 0; q < m; q++) {
           const a = sa + len * q / m, b = sa + len * (q + 1) / m; if ((G.deg[e.a] > 2 && a < 34) || (G.deg[e.b] > 2 && e.L - b < 34)) continue;
           const f = s => (s - sa) / len, X = s => e.p[i * 2 - 2] + (e.p[i * 2] - e.p[i * 2 - 2]) * f(s), Z = s => e.p[i * 2 - 1] + (e.p[i * 2 + 1] - e.p[i * 2 - 1]) * f(s), ya = y0 + (y1 - y0) * a / e.L, yb = y0 + (y1 - y0) * b / e.L; if (Math.max(ya, yb) < .5) continue;
+          { const x0 = (X(a) + X(b)) / 2, z0 = (Z(a) + Z(b)) / 2, hd = Math.hypot(e.p[i * 2] - e.p[i * 2 - 2], e.p[i * 2 + 1] - e.p[i * 2 - 1]) || 1, o = sd * (e.w / 2 + .12), y = (ya + yb) / 2, wx = x0 - (e.p[i * 2 + 1] - e.p[i * 2 - 1]) / hd * o, wz = z0 + (e.p[i * 2] - e.p[i * 2 - 2]) / hd * o; if (G.near(wx, wz, 6).some(c => c.e !== e.id && c.d < G.e[c.e].w / 2 + .3 && Math.abs(G.at(c.e, c.t).y - y) < 2.6)) continue; } // never a wall inside another carriageway
           const dx = (e.p[i * 2] - e.p[i * 2 - 2]) / len, dz = (e.p[i * 2 + 1] - e.p[i * 2 - 1]) / len, w = sd * (e.w / 2 + .12), low = Math.min(ya, yb) < 4.2, bot = low ? Math.min(ya, yb) : 1.3, h = .85 + bot, L = b - a + .1;
           const bx = new THREE.BoxGeometry(L, h, .28); bx.rotateZ(Math.atan2(yb - ya, b - a)); bx.rotateY(-Math.atan2(dz, dx)); bx.translate((X(a) + X(b)) / 2 - dz * w, (ya + yb) / 2 + .85 - h / 2, (Z(a) + Z(b)) / 2 + dx * w); conc.push(paint(bx, 0xc7c1b4));
         }
@@ -174,14 +191,14 @@ export class World {
     }
     // planting and lighting
     const palms = [], trees = [], lamps = [], sig = []; let h = ti * 31 + tj * 17;
-    for (let i = 0; i < d.t.length; i += 2) { const x = d.t[i] / 10, z = d.t[i + 1] / 10; if (free(x, z)) (hash(++h) < .6 ? palms : trees).push([x, z, 0, hash(h + .3) * 6.28, .8 + hash(h + .7) * .4]); }
+    for (let i = 0; i < d.t.length; i += 2) { const x = d.t[i] / 10, z = d.t[i + 1] / 10; if (plant(x, z)) (hash(++h) < .6 ? palms : trees).push([x, z, 0, hash(h + .3) * 6.28, .8 + hash(h + .7) * .4]); }
     for (const e of E) {
       if (e.k > 6 || e.tun || (e.link && e.k > 1)) continue; const up = H[e.a] > .35 || H[e.b] > .35;
-      const put = (l, s, o, a, f, sc = 1) => { const p = G.at(e.id, s), x = p.x - Math.sin(p.a) * o, z = p.z + Math.cos(p.a) * o; if (up ? l !== lamps : !free(x, z)) return; l.push([x, z, p.y, a === null ? hash(++h) * 6.28 : -p.a + a, sc]); };
-      if (e.k < 6 || e.id % 2) for (let s = 17; s < e.L; s += 35) { put(lamps, s, e.w / 2 + 1.1, 0); if (!e.one && e.k < 5) put(lamps, s, -e.w / 2 - 1.1, Math.PI); }
-      if (e.k < 5 && !up) for (let s = 6; s < e.L; s += e.k < 2 ? 15 : 11) for (const sd of [1, -1]) { const r = hash(++h); if (r < .72) put(r < .5 ? palms : trees, s + r * 2, sd * (e.w / 2 + (e.k < 2 ? 4 : 3.3)), null, 0, .8 + hash(h + .5) * .35); }
-      if (e.k >= 5 && !up) for (let s = 9; s < e.L; s += 16) { const r = hash(++h); if (r < .4) put(r < .2 ? palms : trees, s, (r * 10 & 1 ? 1 : -1) * (e.w / 2 + 2.7), null, 0, .6 + r); }
-      if (e.k < 6) for (const [n, s, sd] of [[e.b, e.L - 8, 1], [e.a, 8, -1]]) if (G.sig.has(n) && e.L > 14 && (sd > 0 || !e.one)) { const p = G.at(e.id, s), o = sd * (e.w / 2 + .7); sig.push([p.x - Math.sin(p.a) * o, p.z + Math.cos(p.a) * o, p.y, -p.a + (sd < 0 ? Math.PI : 0), 1]); }
+      const put = (l, s, o, a, f, sc = 1) => { const p = G.at(e.id, s), x = p.x - Math.sin(p.a) * o, z = p.z + Math.cos(p.a) * o; if (l === lamps ? !up && !free(x, z) : up || !plant(x, z)) return; l.push([x, z, p.y, a === null ? hash(++h) * 6.28 : -p.a + a, sc]); };
+      if (e.k < 6 || e.id % 2) for (let s = 17; s < e.L; s += 35) { put(lamps, s, e.w / 2 + 1.5, 0); if (!e.one && e.k < 5) put(lamps, s, -e.w / 2 - 1.5, Math.PI); }
+      if (e.k < 5 && !up) for (let s = 6; s < e.L; s += e.k < 2 ? 15 : 11) for (const sd of e.one ? [1] : [1, -1]) { const r = hash(++h); if (r < .72) put(r < .5 ? palms : trees, s + r * 2, sd * (e.w / 2 + (e.k < 2 ? 6 : 4.6)), null, 0, .8 + hash(h + .5) * .35); }
+      if (e.k >= 5 && !up) for (let s = 9; s < e.L; s += 16) { const r = hash(++h); if (r < .4) put(r < .2 ? palms : trees, s, (r * 10 & 1 ? 1 : -1) * (e.w / 2 + 4.2), null, 0, .6 + r); }
+      if (e.k < 6) for (const [n, s, sd] of [[e.b, e.L - 8, 1], [e.a, 8, -1]]) if (G.sig.has(n) && e.L > 14 && (sd > 0 || !e.one)) { const p = G.at(e.id, s), o = sd * (e.w / 2 + 1.2), sx = p.x - Math.sin(p.a) * o, sz = p.z + Math.cos(p.a) * o; if (p.y < .3 && !free(sx, sz)) continue; sig.push([sx, sz, p.y, -p.a + (sd < 0 ? Math.PI : 0), 1]); }
     }
     const inst = (l, geo, mat, shadow = true) => { if (!l.length) return; const m = new THREE.InstancedMesh(geo, mat, l.length), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(); l.forEach((p, i) => m.setMatrixAt(i, M4.compose(v.set(p[0], p[2], p[1]), q.setFromAxisAngle(Y, p[3]), s.setScalar(p[4])))); m.computeBoundingSphere(); m.castShadow = shadow; m.receiveShadow = true; det.add(m); };
     // split into quarters so culling works at street level

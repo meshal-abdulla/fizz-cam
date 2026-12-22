@@ -3,7 +3,7 @@ import numpy as np, shapely, shapely.ops
 from shapely import wkb, STRtree, affinity
 from shapely.geometry import box, Point, LineString, Polygon
 OUT=sys.argv[1]; os.makedirs(OUT+'/blocks',exist_ok=True)
-W,S,E,N=55.10,25.04,55.33,25.25; L0,B0=(W+E)/2,(S+N)/2
+W,S,E,N=55.10,25.04,55.42,25.285; L0,B0=(W+E)/2,(S+N)/2
 KX=111320*math.cos(math.radians(B0))*1.0009; KY=110775
 def prj(g): return shapely.transform(g,lambda a:np.column_stack([(a[:,0]-L0)*KX,-(a[:,1]-B0)*KY]))
 BB=prj(box(W,S,E,N)); X0,Z0,X1,Z1=BB.bounds
@@ -12,6 +12,7 @@ AR=re.compile('[\u0600-\u06ff]')
 def name(n):
   if not n: return ''
   c=dict(n['common'] or []); r=c.get('en') or n['primary'] or ''
+  r={'جسر القرهود':'Al Garhoud Bridge','طريق الشيخ راشد':'Sheikh Rashid Road'}.get(r,r)
   if AR.search(r):
     for q in n['rules'] or []:
       if not AR.search(q['value']): return q['value']
@@ -45,6 +46,7 @@ for s in seg:
   raw.append((s,fl))
   for c in s['connectors']: cnt[c['connector_id']]+=1
 seg2edges=C.defaultdict(list)
+mainc={c['connector_id'] for s,fl in raw if 'is_link' not in fl and CL[s['class']]<=4 for c in s['connectors']}
 for s,fl in raw:
   g=prj(wkb.loads(s['geometry']))
   if not BB.intersects(g): continue
@@ -75,7 +77,12 @@ for s,fl in raw:
   for a,b,v in lv:
     for t in(a,b): 
       if all(abs(t-q)*L>1 for q in cut): cut[t]=None
-  ts=sorted(cut); prev=None
+  if link:
+    for t,c in list(cut.items()):
+      if c in mainc:
+        for q in(t-45/L,t+45/L):
+          if 0<q<1 and all(abs(q-u)*L>12 for u in cut): cut[q]=None
+  ts=sorted(cut)
   r=next((r['ref'] for r in s['routes'] or [] if r['ref']),'') if s['routes'] else ''
   n=name(s['names']); lab=n or r
   if r and n: lab=n+' ('+r+')'
@@ -122,22 +129,116 @@ for i,e in enumerate(edges):
 # node heights: decks at level height, ramps relax at 5 %
 adj=C.defaultdict(list)
 for i,e in enumerate(edges): adj[e['a']].append((e['b'],e['L']));adj[e['b']].append((e['a'],e['L']))
-h=[0.]*len(nodes)
+inc=C.defaultdict(list)
+for e in edges: inc[e['a']].append(e);inc[e['b']].append(e)
+h=[0.]*len(nodes); garhoud={v for k,v in names.items() if 'Garhoud Bridge' in k}
 for e in edges:
   if e['lv']>0:
-    for n in(e['a'],e['b']): h[n]=max(h[n],6.6*min(e['lv'],3))
-pqh=[(-v,i) for i,v in enumerate(h) if v>0]; heapq.heapify(pqh)
-while pqh:
-  v,i=heapq.heappop(pqh); v=-v
-  if v<h[i]-1e-6: continue
-  for j,l in adj[i]:
-    u=v-l*.055
-    if u>h[j]+.05: h[j]=u;heapq.heappush(pqh,(-u,j))
+    for n in(e['a'],e['b']): h[n]=max(h[n],11. if e['n']==names.get('Al Garhoud Bridge') or e['n'] in garhoud else 6.6*min(e['lv'],3))
+floor=list(h)   # a bridge deck never sinks below this
+def relax(gr):
+ pqh=[(-v,i) for i,v in enumerate(h) if v>0]; heapq.heapify(pqh)
+ while pqh:
+   v,i=heapq.heappop(pqh); v=-v
+   if v<h[i]-1e-6: continue
+   for j,l in adj[i]:
+     u=v-l*gr
+     if u>h[j]+.05: h[j]=u;heapq.heappush(pqh,(-u,j))
+relax(.055)
+# ramps follow the height of the main road until they have separated from it
+fixed={}
+for e in edges:
+  if not e['link'] or e['L']>60: continue
+  for n,o,q in((e['a'],e['b'],e['q'][-1]),(e['b'],e['a'],e['q'][0])):
+    if len(adj[o])!=2 or h[n]<.5: continue
+    best=None
+    for f in inc[n]:
+      if f['link']: continue
+      l=LineString(f['q']);d=l.project(Point(q));x=l.distance(Point(q))
+      if x<(f['w']+e['w'])/2+3 and d>5 and d<l.length-1 or x<14 and d>5:
+        v=h[f['a']]+(h[f['b']]-h[f['a']])*d/l.length
+        if best is None or x<best[0]: best=(x,v)
+    if best: fixed[o]=best[1]
+for o,v in fixed.items(): h[o]=max(v,floor[o]*.9)
 # smooth
 for _ in range(3):
   for i in range(len(h)):
-    if len(adj[i])==2 and h[i]>0:
-      (a,la),(b,lb)=adj[i]; t=(h[a]*lb+h[b]*la)/(la+lb); h[i]=.5*h[i]+.5*t
+    if len(adj[i])==2 and h[i]>0 and i not in fixed:
+      (a,la),(b,lb)=adj[i]; t=(h[a]*lb+h[b]*la)/(la+lb); h[i]=max(floor[i]*.9,.5*h[i]+.5*t)
+# clearance: where one road passes over another there is room to drive under it
+over=[]
+for i,e in enumerate(edges):
+  if e['lv']<=0: continue
+  for j in T.query(lines[i],'crosses'):
+    f=edges[j]
+    if f['lv']>=e['lv'] or f['tun'] or {f['a'],f['b']}&{e['a'],e['b']}: continue
+    x=lines[i].intersection(lines[j]); x=x if x.geom_type=='Point' else x.geoms[0]
+    over.append((e['a'],e['b'],lines[i].project(x)/e['L'],f['a'],f['b'],lines[j].project(x)/f['L']))
+print('overpasses',len(over))
+def clear(m=5.6):
+  k=0
+  for a,b,t,c,d,u in over:
+    g=m-(h[a]+(h[b]-h[a])*t-h[c]-(h[d]-h[c])*u)
+    if g>.05: q=g/((1-t)**2+t*t); h[a]+=q*(1-t); h[b]+=q*t; k+=1
+  return k
+for _ in range(4):
+  if not clear(): break
+  relax(.075)
+# carriageways that run into each other side by side must share one surface
+par=[]
+for n,i0 in enumerate(h):
+  if i0<.3 or not inc[n]: continue
+  pt=Point(nodes[n]); mine={id(e) for e in inc[n]}; e0=inc[n][0]; a=np.arctan2(*(e0['q'][-1]-e0['q'][0])[::-1])
+  for j in T.query(pt.buffer(14)):
+    f=edges[j]
+    if id(f) in mine or f['L']<8: continue
+    l=lines[j]
+    if l.distance(pt)>f['w']/2+e0['w']/2: continue
+    b=np.arctan2(*(f['q'][-1]-f['q'][0])[::-1])
+    if abs(math.cos(a-b))>.86: par.append((n,f['a'],f['b'],l.project(pt)/l.length))
+for _ in range(12):
+  for n,a,b,t in par:
+    v=h[a]+(h[b]-h[a])*t; d=v-h[n]
+    if abs(d)<2.6: h[n]+=.5*d; h[a]-=.35*d*(1-t); h[b]-=.35*d*t
+# two carriageways that leave (or reach) one point side by side stay level with each other until they are
+# clear of one another; the one that climbs is split there
+e2s={i:s for s,v in seg2edges.items() for i in v}; pos={id(e):i for i,e in enumerate(edges)}; nsplit=0
+def away(e,n): return LineString(e['q'] if e['a']==n else e['q'][::-1])
+for n in range(len(h)):
+  if len(inc[n])<3: continue
+  for i,e0 in enumerate(list(inc[n])):
+    for f0 in list(inc[n])[i+1:]:
+      e,f=e0,f0
+      if n not in(e['a'],e['b']) or n not in(f['a'],f['b']) or e['a']==e['b'] or f['a']==f['b'] or min(e['L'],f['L'])<15: continue
+      oh=lambda g:h[g['b'] if g['a']==n else g['a']]
+      if max(h[n],oh(e),oh(f))<.5: continue
+      le,lf=away(e,n),away(f,n); u=le.interpolate(15);v=lf.interpolate(15);o=le.interpolate(0)
+      if (u.x-o.x)*(v.x-o.x)+(u.y-o.y)*(v.y-o.y)<.86*u.distance(o)*v.distance(o): continue
+      # e = the one to split: the ramp, or the steeper of two ramps
+      if (e['link'],abs(oh(e)-h[n])/e['L'])<(f['link'],abs(oh(f)-h[n])/f['L']): e,f,le,lf=f,e,lf,le
+      need=(e['w']+f['w'])/2+.6; d=10
+      while d<min(le.length,lf.length) and le.interpolate(d).distance(lf)<need: d+=4
+      if d<14: continue
+      c=le.interpolate(min(d,le.length)); t=min(1,lf.project(c)/lf.length); y=h[n]+(oh(f)-h[n])*t; far=oh(e)
+      if d>le.length-12:
+        m=e['b'] if e['a']==n else e['a']
+        if len(inc[m])==2 and abs(h[m]-y)<2.5: h[m]=y
+        continue
+      if abs(h[n]+(far-h[n])*d/le.length-y)<.12: continue
+      g=.09*(le.length-d); y=min(max(y,far-g),far+g)
+      new=len(nodes); nodes.append((c.x,c.y)); h.append(y); nlev.append(0)
+      p,q=np.asarray(shapely.ops.substring(le,0,d).coords),np.asarray(shapely.ops.substring(le,d,le.length).coords); s2=dict(e)
+      if e['a']==n: m=e['b']; s2.update(a=new,q=q); e.update(b=new,q=p)
+      else: m=e['a']; s2.update(b=new,q=q[::-1]); e.update(a=new,q=p[::-1])
+      s2['L']=le.length-d; e['L']=d; inc[m]=[s2 if x is e else x for x in inc[m]]; inc[new]=[e,s2]
+      seg2edges[e2s[pos[id(e)]]].append(len(edges)); e2s[len(edges)]=e2s[pos[id(e)]]; pos[id(s2)]=len(edges); edges.append(s2); nsplit+=1
+# final grade limit over the finished graph
+adj=C.defaultdict(list)
+for e in edges: adj[e['a']].append((e['b'],e['L']));adj[e['b']].append((e['a'],e['L']))
+relax(.08)
+print('ramps split',nsplit,'still low',clear(5.))
+lines=[LineString(e['q']) for e in edges]; T=STRtree(lines)
+h=[0. if v<.5 else v for v in h]   # below this the road is drawn flat on the ground
 sig={}
 infra=pq.read_table('infrastructure.parquet').to_pylist()
 NT=STRtree([Point(p) for p in nodes])
@@ -201,12 +302,16 @@ for x in infra:
   cross.append([round(c.x*10),round(c.y*10),round(math.atan2(q.y-p.y,q.x-p.x)*100),round(edges[i]['w']*10)])
 # ---------------- land ----------------
 KIND={}
+def fair(x):
+  c=x['class']
+  return {'apron':'apron','runway':'runway','taxiway':'taxiway','stopway':'taxiway','helipad':'apron'}.get(c) if x['subtype']=='airport' else None
 def cls(rows,fn):
   o=C.defaultdict(list)
   for x in rows:
     k=fn(x)
     if not k: continue
     g=prj(wkb.loads(x['geometry']))
+    if g.geom_type=='LineString' and k in('runway','taxiway'): g=g.buffer(30 if k=='runway' else 11.5,cap_style='flat',join_style='round')
     if g.geom_type not in('Polygon','MultiPolygon'): continue
     o[k].append(shapely.make_valid(g).intersection(BB))
   return o
@@ -228,18 +333,30 @@ def fa(x):
   if x['class'] in('beach','sand'):return 'sand'
   if x['class'] in('wood','forest','scrub','grassland','wetland'):return 'scrub'
 land=C.defaultdict(list)
-for o in(cls(wr,fw),cls(lu,fl_),cls(la,fa),cls([x for x in infra if x['class']=='parking'],lambda x:'parking')):
+for o in(cls(wr,fw),cls(lu,fl_),cls(la,fa),cls(infra,fair),cls([x for x in infra if x['class']=='parking'],lambda x:'parking')):
   for k,v in o.items(): land[k]+=v
+runways=[];gates=[]
+con=[(n,prj(wkb.loads(x['geometry']))) for x in pq.read_table('building.parquet').to_pylist() for n in[name(x['names'])] if n.startswith('Concourse')]
+for x in infra:
+  g=prj(wkb.loads(x['geometry']))
+  if x['class']=='runway' and g.geom_type=='LineString' and g.length>1500: runways.append(np.round([*g.coords[0],*g.coords[-1]],1).tolist())
+  if x['class']=='airport_gate' and con:
+    b=min((c[1] for c in con),key=lambda c:c.distance(g)); q=b.exterior.interpolate(b.exterior.project(g)) if b.geom_type=='Polygon' else None
+    if q is None or b.distance(g)>90: continue
+    l=b.exterior;d=l.project(q);u,v=l.interpolate(max(0,d-4)),l.interpolate(min(l.length,d+4)); a=math.atan2(v.y-u.y,v.x-u.x)-math.pi/2
+    if shapely.contains_xy(b,q.x+4*math.cos(a),q.y+4*math.sin(a)): a+=math.pi
+    p=(q.x+47*math.cos(a),q.y+47*math.sin(a))
+    if all(math.hypot(p[0]-k[0],p[1]-k[1])>74 for k in gates): gates.append([round(p[0],1),round(p[1],1),round(a+math.pi,3)])
 with open(OUT+'/land.json','w') as f:
   rows=[]
-  for k in('sand','scrub','grass','fairway','paving','parking','track','pitch','water','pool'):
+  for k in('sand','scrub','grass','fairway','paving','parking','apron','taxiway','runway','track','pitch','water','pool'):
     for g in polys(shapely.unary_union(land[k])):
       g=g.simplify(.8 if k!='pool' else .3)
       if g.area<(12 if k=='pool' else 40): continue
       r=[ring(g.exterior)]+[ring(i) for i in g.interiors if Polygon(i).area>30]
       r=[q for q in r if q]
       if r: rows.append(dump([k,r]))
-  f.write('{"polys":[\n'+',\n'.join(rows)+'],\n"rail":'+dump(rail)+',\n"stations":'+dump(stations)+',\n"cross":'+dump(cross)+'}')
+  f.write('{"polys":[\n'+',\n'.join(rows)+'],\n"rail":'+dump(rail)+',\n"stations":'+dump(stations)+',\n"cross":'+dump(cross)+',\n"runways":'+dump(runways)+',\n"gates":'+dump(gates)+'}')
 print('land',len(rows),'rail',len(rail),'st',len(stations),'cross',len(cross))
 waterU=shapely.unary_union(land['water']); shapely.prepare(waterU)
 # ---------------- trees ----------------
@@ -350,6 +467,7 @@ for x in rows:
   if k in seen or not(X0<p.x<X1 and Z0<p.y<Z1): continue
   c=(x.get('categories') or {}).get('primary') or (x.get('basic_category') or '')
   if re.search('real_estate|consult|marketing|agency|contractor|software|lawyer|legal|advert|supplier|cleaning|insurance|wholesale|equipment|engineering|printing|employment|accountant|manufact|cargo|freight|service',c): continue
+  if 'terminal' in k and 'airport' in k and math.hypot(p.x-P(55.36,25.25)[0],p.y-P(55.36,25.25)[1])>3500: continue
   seen.add(k); pl.append([n,c.replace('_',' '),round(p.x),round(p.y)])
   if len(pl)>=14000: break
 open(OUT+'/places.json','w').write('[\n'+',\n'.join(map(dump,pl))+'\n]')

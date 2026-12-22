@@ -9,10 +9,10 @@ def meta(p):
   n=p.split('/')[-2]; j=requests.get(B+p+n+'.json').json()['properties']; return (j['eo:cloud_cover'],j.get('s2:nodata_pixel_percentage',0),p)
 with T(16) as t: P=sorted(t.map(meta,sum(t.map(ls,[2,3,4,10,11,12]),[])))
 print(P[:6])
-W,S,E,N=55.10,25.04,55.33,25.25
+W,S,E,N=55.10,25.04,55.42,25.285
 from concurrent.futures import ThreadPoolExecutor as T
 import os,sys
-w,H=2320,2328; c=[p for p in P if p[1]<1 and p[0]>0][:7]
+w,H=3227,2716; c=[p for p in P if p[1]<1 and p[0]>0][:7]
 def g(p):
   o=np.zeros((3,H,w),np.uint8)
   with rasterio.Env(GDAL_HTTP_PROXY=os.environ.get('HTTPS_PROXY','')):

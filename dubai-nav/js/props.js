@@ -77,18 +77,19 @@ export function signalGeometry() {
 
 // ---------- vehicles: lofted bodies, +x forward, z right ----------
 const lerpK = (K, t) => { for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const a = K[i - 1], b = K[i], f = (t - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * f; } return K.at(-1)[1]; };
-const smooth = (K, t) => (lerpK(K, t - .05) + 2 * lerpK(K, t) + lerpK(K, t + .05)) / 4;
+const smooth = (K, t, w = .05) => (lerpK(K, t - w) + 2 * lerpK(K, t) + lerpK(K, t + w)) / 4;
 const SHAPES = {
   sedan: { L: 4.72, W: 1.86, top: [[-1, .66], [-.96, .98], [-.8, 1.07], [-.5, 1.3], [-.15, 1.44], [.1, 1.43], [.28, 1.27], [.5, 1.0], [.8, .85], [.95, .7], [1, .52]], belt: [[-1, .64], [-.95, .95], [-.6, 1.0], [.45, .93], [.8, .83], [.95, .68], [1, .5]], wb: [-.6, .62], r: .345 },
   suv: { L: 4.9, W: 1.96, top: [[-1, .8], [-.97, 1.2], [-.86, 1.62], [-.6, 1.76], [.05, 1.78], [.25, 1.62], [.48, 1.18], [.85, 1.05], [.96, .85], [1, .6]], belt: [[-1, .78], [-.96, 1.08], [-.6, 1.14], [.45, 1.1], [.85, 1.02], [.96, .83], [1, .58]], wb: [-.6, .62], r: .39 },
+  lx: { L: 5.1, W: 1.99, box: 1, top: [[-1, 1.12], [-.975, 1.22], [-.865, 1.79], [-.6, 1.865], [0, 1.875], [.15, 1.83], [.4, 1.25], [.47, 1.2], [.88, 1.12], [.965, 1.05], [1, .92]], belt: [[-1, 1.04], [-.97, 1.17], [.38, 1.17], [.88, 1.08], [.965, 1.0], [1, .88]], wb: [-.575, .543], r: .41 },
   van: { L: 5.3, W: 1.98, top: [[-1, .9], [-.985, 1.9], [-.9, 2.08], [.35, 2.1], [.55, 1.85], [.78, 1.2], [.93, 1.02], [1, .6]], belt: [[-1, .88], [-.98, 1.2], [.55, 1.18], [.8, 1.1], [.94, .95], [1, .58]], wb: [-.6, .66], r: .37 },
 };
 export function vehicle(kind, { paintC = 0xffffff, roof = null, hi = false } = {}) {
-  const S = SHAPES[kind], N = hi ? 64 : 26, hl = S.L / 2, P = [], prof = [];
+  const S = SHAPES[kind], bx = !!S.box, N = bx ? 110 : hi ? 64 : 26, sw = bx ? .012 : .05, hl = S.L / 2, P = [], prof = [];
   for (let i = 0; i <= N; i++) {
-    const t = -1 + 2 * i / N, top = smooth(S.top, t), bl = Math.min(smooth(S.belt, t), top), e = Math.abs(t);
-    const w = S.W / 2 * (1 - .22 * Math.max(0, (e - .72) / .28) ** 2.2), yb = .2 + .14 * Math.max(0, (e - .82) / .18), cab = Math.max(0, top - bl);
-    const gw = w * (.93 - Math.min(.3, cab * .52));
+    const t = -1 + 2 * i / N, top = smooth(S.top, t, sw), bl = Math.min(smooth(S.belt, t, sw), top), e = Math.abs(t);
+    const w = S.W / 2 * (1 - (bx ? .1 : .22) * Math.max(0, (e - .72) / .28) ** (bx ? 3.4 : 2.2)), yb = (bx ? .33 : .2) + .14 * Math.max(0, (e - .82) / .18), cab = Math.max(0, top - bl);
+    const gw = w * (.93 - (bx ? Math.min(.12, cab * .17) : Math.min(.3, cab * .52)));
     prof.push(cab);
     P.push([[w * .86, yb], [w * .96, yb + .1], [w, yb + (bl - yb) * .45], [w * .99, yb + (bl - yb) * .72], [w * .955, bl - .035], [w * .925, bl], [(w * .93 + gw) / 2 + .02, bl + cab * .55], [gw, bl + cab * .93], [gw * .8, top - .005 + (cab < .03 ? .015 : 0)], [0, top + (cab < .03 ? .035 : .02)]].map(q => [t * hl, q[1], q[0]]));
   }
@@ -102,14 +103,17 @@ export function vehicle(kind, { paintC = 0xffffff, roof = null, hi = false } = {
     let col = pc, glow = 0;
     if (j === 0) col = trim;
     if (cab > .05 && j >= 5) { const ends = slope > (kind === 'sedan' ? 5 : 9); if (j <= 6) col = ends && cab < .3 ? pc : glass; else col = j === 7 && !ends ? (roof ?? pc) : ends || (kind === 'sedan' && roof === null) ? glass : (roof ?? pc); }
-    if (t > .9 && j === 3 || t > .93 && j === 4) { col = 0xf4f7fa; glow = 0xfff2dc; }
-    if (t < -.93 && (j === 3 || j === 4)) { col = 0x8a0a0c; glow = 0xff1a12; }
+    if (bx) { // glasshouse with body-coloured roof, black B/C pillars and a painted D pillar
+      col = j === 0 ? trim : pc; glow = 0;
+      if (cab > .05 && j >= 5) { if (j <= 6) col = t > -.79 && t < .39 ? (Math.abs(t + .07) < .012 || Math.abs(t + .44) < .014 || t > .2 && j === 6 ? 0x0a0b0c : glass) : pc; else if (t > .15 && t < .405) col = j === 7 ? pc : glass; else if (t < -.868) col = j === 7 ? pc : glass; else if (j === 8 && t > -.34 && t < .04) col = glass; }
+    } else if (t > .9 && j === 3 || t > .93 && j === 4) { col = 0xf4f7fa; glow = 0xfff2dc; }
+    if (!bx && t < -.93 && (j === 3 || j === 4)) { col = 0x8a0a0c; glow = 0xff1a12; }
     const f = sd ? [[a, b + 1, b], [a, a + 1, b + 1]] : [[a, b, b + 1], [a, b + 1, a + 1]];
     for (const q of f) { idx.push(...q); faces.push([col, glow]); }
   }
   const caps = [];                             // close the nose and tail
   for (const [i, dir] of [[0, -1], [N, 1]]) for (let j = 0; j < M - 1; j++) {
-    const p = P[i][j], q = P[i][j + 1], y = j < 3 ? 0x16181a : paintC, t = [], A = [p[0], p[1], p[2]], B = [q[0], q[1], q[2]], A2 = [p[0], p[1], -p[2]], B2 = [q[0], q[1], -q[2]];
+    const p = P[i][j], q = P[i][j + 1], y = j < (bx ? 1 : 3) ? 0x16181a : paintC, t = [], A = [p[0], p[1], p[2]], B = [q[0], q[1], q[2]], A2 = [p[0], p[1], -p[2]], B2 = [q[0], q[1], -q[2]];
     for (const v of dir > 0 ? [A, A2, B2, A, B2, B] : [A, B2, A2, A, B, B2]) t.push(...v);
     const c = new THREE.BufferGeometry(); c.setAttribute('position', new THREE.Float32BufferAttribute(t, 3)); c.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 6 }, () => [dir, 0, 0]).flat(), 3)); caps.push(paint(c, y));
   }
@@ -126,13 +130,66 @@ export function vehicle(kind, { paintC = 0xffffff, roof = null, hi = false } = {
     if (hi) { parts.push(cyl(S.r * .74, .02, .118, 0x2a2d31, 28)); for (let k = 0; k < 10; k++) parts.push(paint(new THREE.BoxGeometry(.045, S.r * .68, .02).translate(0, S.r * .36, 0).rotateZ(k * Math.PI / 5).translate(x, S.r, z + sd * .132), 0x9aa0a6)); }
     else parts.push(cyl(S.r * .66, .02, .115, 0x7d8388, 10));
   }
-  for (const sd of [-1, 1]) parts.push(boxAt(.16, .11, .2, .26 * hl, S.belt[3][1] + .06, sd * (S.W / 2 + .05), hi ? 0x16181a : paintC));
-  if (hi) {
+  if (bx) lxDetails(parts, S, hl, paintC); else for (const sd of [-1, 1]) parts.push(boxAt(.16, .11, .2, .26 * hl, S.belt[3][1] + .06, sd * (S.W / 2 + .05), hi ? 0x16181a : paintC));
+  if (hi && !bx) {
     parts.push(boxAt(.02, .035, S.W * .74, -hl * .972, .93, 0, 0xb01012, 0xff1a10), boxAt(.02, .12, .5, -hl * .985, .62, 0, 0xe8e8e4),
       boxAt(.05, .1, S.W * .72, -hl * .955, .3, 0, 0x0c0d0e));
     for (const sd of [-1, 1]) for (const x of [-.02, -.36]) parts.push(boxAt(.2, .022, .012, x * hl + .5, .84, sd * (S.W / 2 - .012), 0x8b9095));
   }
   return merge(parts);
+}
+// Lexus LX 600 (2025): spindle grille, L-shaped lamps, full-width rear light bar, roof rails, side steps
+function lxDetails(p, S, hl, grey) {
+  const flat = (pts, d, x, hex, glow) => { const s = new THREE.Shape(pts.map(q => new THREE.Vector2(...q))); return paint(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).rotateY(Math.PI / 2).translate(x, 0, 0), hex, glow); };
+  const half = y => y > .78 ? .37 + (y - .78) * .5 : .37 + (.78 - y) * .72, ol = o => [[-half(.36) - o, .36 - o], [half(.36) + o, .36 - o], [half(.78) + o, .78], [half(1.02) + o, 1.02 + o], [-half(1.02) - o, 1.02 + o], [-half(.78) - o, .78]];
+  p.push(flat(ol(.022), .1, hl - .09, 0xaeb3b7), flat(ol(0), .1, hl - .08, 0x08090a));
+  for (let i = 0; i < 9; i++) { const y = .42 + i * .07; p.push(boxAt(.02, .022, half(y) * 2 - .04, hl + .028, y, 0, 0x9ea4a9)); }
+  p.push(paint(new THREE.TorusGeometry(.075, .011, 6, 24).scale(1.25, .9, 1).rotateY(Math.PI / 2).translate(hl + .045, .8, 0), 0xd5dadd), boxAt(.02, .07, .012, hl + .045, .8, .02, 0xd5dadd), boxAt(.02, .012, .06, hl + .045, .77, -.01, 0xd5dadd));
+  p.push(boxAt(.02, .19, .64, -hl - .004, .74, 0, 0x2b2e32), boxAt(.03, .02, .66, -hl - .012, .845, 0, 0xb4b9bd),
+    boxAt(.03, .125, 1.8, -hl - .006, 1.0, 0, 0x2a0507, 0x1a0202), boxAt(.024, .05, 1.8, -hl - .02, 1.012, 0, 0xff1a14, 0xe00300),
+    boxAt(.09, .15, 1.7, -hl + .0, .47, 0, 0x121416), boxAt(.02, .018, 1.46, -hl - .05, .545, 0, 0xb4b9bd),
+    boxAt(.34, .035, 1.36, -hl * .855, 1.82, 0, grey), boxAt(.012, .012, .5, -hl * .985, 1.27, .18, 0x0b0c0d));
+  for (const sd of [-1, 1]) {
+    p.push(boxAt(.1, .1, .36, hl - .06, .93, sd * .7, 0x1a1e22), boxAt(.02, .07, .3, hl - .005, .935, sd * .7, 0xe9f1f6, 0xfff2dc), boxAt(.022, .018, .34, hl - .0, .885, sd * .7, 0xffffff, 0xffffff), boxAt(.022, .13, .02, hl - .03, .83, sd * .86, 0xffffff, 0xffffff), boxAt(.06, .2, .2, hl - .06, .5, sd * .76, 0x121416));
+    p.push(boxAt(.34, .125, .03, 0, 0, 0, 0x2a0507, 0x1a0202).rotateY(-.2 * sd).translate(-hl + .155, 1.0, sd * .925), boxAt(.34, .05, .03, 0, 0, 0, 0xff1a14, 0xe00300).rotateY(-.2 * sd).translate(-hl + .155, 1.012, sd * .933),
+      boxAt(.024, .13, .045, -hl - .02, .93, sd * .87, 0xff1a14, 0xe00300), boxAt(.024, .035, .2, -hl - .02, .885, sd * .79, 0xff1a14, 0xe00300), boxAt(.02, .04, .24, -hl - .05, .47, sd * .7, 0x7a0d10, 0x400606));
+    p.push(boxAt(2.05, .045, .05, -hl * .32, 1.93, sd * .72, 0xb4b9bd)); for (const x of [-1.8, -.82, .18]) p.push(boxAt(.12, .07, .05, x, 1.885, sd * .72, 0x888d91));
+    p.push(boxAt(1.9, .055, .2, -.05, .37, sd * .98, 0x15171a), boxAt(2.96, .02, .012, -.52, 1.165, sd * .935, 0xc3c8cb));
+    for (const x of [.98, -.18, -1.1]) p.push(boxAt(.012, .66, .006, x, .8, sd * .997, 0x2c2f32)); for (const x of [-.0, -.95]) p.push(boxAt(.22, .032, .03, x, 1.02, sd * 1.0, 0xc3c8cb));
+    p.push(paint(new THREE.SphereGeometry(1, 18, 12).scale(.1, .085, .13).translate(.82, 1.25, sd * 1.09), grey), boxAt(.05, .03, .14, .83, 1.18, sd * .99, 0x15171a), paint(new THREE.SphereGeometry(1, 16, 10).scale(.02, .066, .105).translate(.73, 1.25, sd * 1.09), 0x5b6670));
+    for (const w of S.wb) for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI, r = S.r + .075; p.push(paint(new THREE.BoxGeometry(.16, .05, .05).rotateZ(a + Math.PI / 2).translate(w * hl + Math.cos(a) * r, S.r + Math.sin(a) * r, sd * .985), grey)); }
+  }
+}
+export function lexusLX() {
+  const m = new THREE.Mesh(vehicle('lx', { paintC: 0x74797e, roof: 0x74797e, hi: true }), propMaterial({ roughness: .3, metalness: .5, envMapIntensity: 1.25, name: 'lexus' })); m.castShadow = m.receiveShadow = true;
+  const label = (w, h, x, y, z, draw) => { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); draw(c.getContext('2d'), c.width, c.height); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateY(-Math.PI / 2).translate(x, y, z), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .4, polygonOffset: true, polygonOffsetFactor: -2 })); m.add(q); };
+  const text = (s, sp) => (g, w, h) => { g.fillStyle = '#e4e8ea'; g.font = `600 ${h * .9}px Arial,sans-serif`; g.textBaseline = 'middle'; [...s].forEach((ch, i) => { g.textAlign = 'center'; g.fillText(ch, w * (i + .5) / s.length * sp + w * (1 - sp) / 2, h * .55); }); };
+  label(.72, .075, -2.572, .905, 0, text('LEXUS', 1)); label(.26, .05, -2.572, .8, .6, text('LX600', 1));
+  // Dubai private plate, long format: code letter, Dubai mark, number
+  const plate = (g, w, h) => {
+    g.fillStyle = '#f7f7f4'; g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 10); g.fill(); g.strokeStyle = '#15181a'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#101214'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `700 ${h * .8}px "Arial Narrow",Arial,sans-serif`; g.fillText('Q', w * .1, h * .55); g.font = `700 ${h * .8}px Arial,sans-serif`; g.fillText('89990', w * .66, h * .55, w * .6);
+    g.font = `700 ${h * .46}px Arial,sans-serif`; g.fillText('دبي', w * .26, h * .32); g.font = `700 ${h * .27}px Arial,sans-serif`; g.fillText('DUBAI', w * .26, h * .76);
+  };
+  label(.52, .11, -2.58, .74, 0, plate); label(.52, .11, -2.64, .5, 0, plate); const f = m.children.at(-1); f.rotation.y = Math.PI;
+  return m;
+}
+// soft occlusion under a vehicle: this is what visually plants it on the road
+export function contactShadows(n) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.filter = 'blur(6px)'; g.fillStyle = '#000'; for (let i = 0; i < 2; i++) g.fillRect(13, 10, 102, 44);
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: .82, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -60 }), n);
+  m.frustumCulled = false; m.renderOrder = 7; m.count = 0; return m;
+}
+export function airlinerGeometry() {
+  const w = 0xf1f2f2, p = [], cy = (a, b, l, x, y, z, hex) => p.push(paint(new THREE.CylinderGeometry(a, b, l, 18).rotateZ(-Math.PI / 2).translate(x, y, z), hex));
+  cy(3, 3, 44, 2, 5.4, 0, w); cy(.9, 3, 17, -28.5, 6.1, 0, w); p[1].applyMatrix4(new THREE.Matrix4()); p.push(paint(new THREE.SphereGeometry(3, 18, 12).scale(2.4, 1, 1).translate(24, 5.4, 0), w), boxAt(1.6, .7, 3.2, 29, 6.4, 0, 0x14181c));
+  p[1] = paint(new THREE.CylinderGeometry(3, .7, 17, 18).rotateZ(-Math.PI / 2).translate(-28.5, 5.9, 0), w);
+  const wing = (pts, t, tf, hex) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(q => new THREE.Vector2(...q))), { depth: t, bevelEnabled: false }); tf(g); p.push(paint(g, hex)); };
+  for (const s of [-1, 1]) { wing([[8, 2 * s], [-4, 2 * s], [-15, 31 * s], [-11.5, 31 * s]], .5, g => g.rotateX(Math.PI / 2).translate(0, 4.6, 0), 0xd5d9dc); wing([[-29, 1 * s], [-35, 1 * s], [-38, 10 * s], [-35.5, 10 * s]], .3, g => g.rotateX(Math.PI / 2).translate(0, 7, 0), 0xd5d9dc);
+    cy(1.7, 1.4, 5.5, 4, 2.7, s * 10, 0xe4e6e7); cy(1.45, 1.45, .1, 6.8, 2.7, s * 10, 0x15181b); p.push(boxAt(42, .55, .06, 2, 6.2, s * 2.92, 0x1c2227, 0x6a5a40)); }
+  wing([[-27, 7], [-36, 7], [-39, 18], [-34.5, 18]], .5, g => g.translate(0, 0, -.25), 0xb3202a);
+  for (const [x, z] of [[21, 0], [-2, 5], [-2, -5]]) p.push(boxAt(1.4, 1.6, 1, x, .8, z, 0x1a1c1e), boxAt(.4, 2.4, .4, x, 2.2, z, 0x9a9fa3));
+  return merge(p);
 }
 export function busGeometry() {
   const p = [boxAt(11.8, 2.6, 2.5, 0, 1.72, 0, 0xf2f2ee), boxAt(11.84, 1.05, 2.54, 0, 2.05, 0, 0x0c1115), boxAt(11.86, .28, 2.56, 0, .78, 0, 0xb5121b),
