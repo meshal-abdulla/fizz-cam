@@ -4,11 +4,12 @@ A lifelike 3D driving map of Dubai that runs in the browser, inspired by the Rea
 
 - **Real city**: about 220,000 building footprints, the routable street network, bridges, the Metro and Palm monorail, from the Palm and Dubai Marina to Deira and DXB Airport (about 32 x 27 km).
 - **Opening trip**: from the courtyard of Wafi Mall, past Raffles, over Al Garhoud Bridge to DXB Terminal 3 (9.6 km).
-- **Wafi**: Raffles Dubai, The Obelisk, both roof pyramids, granite obelisks, seated and standing pharaohs, jackals, queens and wall reliefs, modelled in `js/wafi.js` after photographs.
+- **Wafi**: Raffles Dubai, The Obelisk, both roof pyramids, granite obelisks, seated and standing pharaohs, jackals, queens and wall reliefs, Khan Murjan's gateway, cream paving, flower beds, cycads and yellow-and-black kerbs, modelled in `js/wafi.js` after photographs.
 - **Airport**: Concourses A, B and C, the gate bridges and the control tower, modelled in `js/airport.js`. The camera glances at them in passing (can be switched off).
+- **Along the way**: shaded parking after the tennis courts (`js/parking.js`), the Mövenpick Grand Al Bustan and the Emirates Group headquarters (`js/garhoud.js`), raised pavements on both sides of every street (`js/kerbs.js`).
 - **Clear view**: the eye button hides any item on its own, or everything at once. Tap the view or press `H` to bring it back.
 - **Your car**: a grey Lexus LX 600 with the full-width rear light bar and plate Dubai Q 89990.
-- **Traffic**: cars follow, yield and never overlap.
+- **Traffic**: cars follow, yield, stop at red lights and never overlap. Your car stops at red too (`js/signals.js`).
 - **Views**: Reality (chase camera), Map (3D aerial, tap anywhere to drive there), Calm (speed and next turn only).
 - **Navigation**: search about 6,900 places and every named street, turn-by-turn directions, speed limits, arrival time, voice guidance, rerouting.
 - **Light**: day, sunset, night.
@@ -26,10 +27,12 @@ Keys: `1` `2` `3` views, `/` search, space pause, arrows and `+` `-` in Map. Dra
 - At Wafi, the pyramids, tower and hotel were placed by matching a hotel photograph to the map. The statues were placed by eye from photographs, so their exact spots, sizes and carvings are approximate. A few that would have stood in a traffic lane are left out.
 - The concourses follow their mapped footprints; their height, the control tower's position and the low buildings in front of them are estimates. The obelisk's place and height on the Wafi roundabout come from a hotel photograph; its pedestal, the shade of gold and the court netting are approximations.
 - Road and bridge heights are estimated.
-- Traffic is simulated, and signals do not stop cars. This is a demo: do not rely on it for driving.
+- Khan Murjan's front follows its reflection in a photograph of the mall door, so its carving and height are approximate, and so is the low walled court behind it. Bed outlines and plant positions are estimates.
+- The shaded parking follows the mapped service road; the number and layout of bays are estimates. At the Emirates headquarters, which end carries which sign was inferred from photographs. Heights of the Emirates car parks are estimates.
+- Traffic is simulated. Signal positions are mapped; their timing is invented. This is a demo: do not rely on it for driving.
 
 ## Rebuild the data
 In an empty folder: `python3 fetch_overture.py`, `python3 build_city.py <this folder>/data`, `python3 build_ground.py <this folder>/data` (all in `tools/`; needs pyarrow, shapely, numpy, rasterio, pillow, requests).
 
 ## Credits
-Map data © OpenStreetMap contributors (ODbL) and Microsoft ML Buildings (ODbL), via Overture Maps release 2026-12-16.0. Places from Overture Maps. Ground imagery contains modified Copernicus Sentinel data 2026. Wafi and the Lexus were modelled by eye from photographs on Wikimedia Commons and raffles.com; no photographs are included. Rendering with three.js (MIT, `vendor/LICENSE`).
+Map data © OpenStreetMap contributors (ODbL) and Microsoft ML Buildings (ODbL), via Overture Maps release 2026-12-16.0. Places from Overture Maps. Ground imagery contains modified Copernicus Sentinel data 2026. Wafi and the Lexus were modelled by eye from photographs on Wikimedia Commons, raffles.com, wafi.com, dubaitravelguide.info, movenpick.accor.com, archgroupintl.com and theemiratesgroup.com; no photographs are included. Rendering with three.js (MIT, `vendor/LICENSE`).

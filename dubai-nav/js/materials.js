@@ -272,6 +272,9 @@ const ROAD = {
   mk=clamp(mk,0.,1.)*(.78+.22*vn(vW.xz*3.));yl=clamp(yl,0.,1.);
   gM=max(mk,yl);
   as=mix(as,vec3(.74,.74,.72),mk*.9);as=mix(as,vec3(.78,.56,.12),yl*.85);
+  if(cl>6.5&&vW.x>5936.&&vW.x<6206.&&vW.z>-7476.&&vW.z<-7312.){ // Wafi's own drives are laid in grey blocks
+    vec2 t=vec2(s*4.4,x*8.8);t.x+=.5*mod(floor(t.y),2.);vec2 tw=vec2(ws*4.4,wx*8.8);float bf=1.-smoothstep(.25,.9,max(tw.x,tw.y));
+    as=mix(vec3(.20,.215,.235),vec3(.26,.27,.285),n)*(1.-.3*(1.-pulse(t.y,.06,1.,tw.y)*pulse(t.x,.04,1.,tw.x))*bf)*(1.+.22*(h21(floor(t))-.5)*bf);}
   diffuseColor.rgb=as;`,
   rough: 'roughnessFactor=mix(.82-.12*n,.6,gM);',
   emis: `if(uNight>.01){float lp_=.5+.5*cos((vR.y-17.)*6.28318/35.);float k=vE.y<4.5?1.:.45;
@@ -279,8 +282,9 @@ const ROAD = {
 };
 export const roadMaterial = () => std({ roughness: .8, metalness: 0, envMapIntensity: .8, ...ground(4) }, ROAD);
 export const deckMaterial = () => std({ roughness: .8, metalness: 0, envMapIntensity: .8, side: THREE.DoubleSide }, ROAD);
-export function sidewalkMaterial() { // brick paving with Dubai's black and white kerb blocks
-  return std({ roughness: .9, metalness: 0, envMapIntensity: .8, ...ground(3) }, {
+export const kerbMaterial = () => sidewalkMaterial(true);
+export function sidewalkMaterial(raised) { // brick paving with Dubai's black and white kerb blocks
+  return std({ roughness: .9, metalness: 0, envMapIntensity: .8, ...(raised ? {} : ground(3)) }, {
     vdecl: ROAD.vdecl, vmain: ROAD.vmain, decl: 'varying vec4 vR,vE;',
     color: `
     float d=length(vW-cameraPosition),k=abs(vR.x)-vR.z,w=fwidth(vR.x),nr=1.-smoothstep(10.,90.,d);
@@ -289,7 +293,10 @@ export function sidewalkMaterial() { // brick paving with Dubai's black and whit
     vec3 c=mix(vec3(.46,.40,.34),vec3(.50,.43,.37),vn(vW.xz*.2))*brick;
     float kb=bar(k,.14,.15,w);
     float blk=pulse(vR.y*.5,0.,.5,fwidth(vR.y)*.5);
-    vec3 kc=vE.y<4.5?mix(vec3(.62),vec3(.07),blk):vec3(.55);
+    vec3 kc=mix(vec3(.66),vec3(.055),blk);
+    if(vE.y>6.5&&vW.x>5936.&&vW.x<6206.&&vW.z>-7476.&&vW.z<-7312.){kc=mix(vec3(.80,.52,.05),vec3(.055),blk);
+      vec2 u=vec2(vR.y/1.2,vR.x/.6);u.x+=.5*mod(floor(u.y),2.);vec2 uw=vec2(fwidth(vR.y)/1.2,w/.6);float uf=1.-smoothstep(.2,.8,max(uw.x,uw.y));
+      c=mix(vec3(.62,.54,.42),vec3(.70,.62,.50),mix(.5,h21(floor(u)),uf))*(1.-.18*(1.-pulse(u.y,.03,1.,uw.y)*pulse(u.x,.015,1.,uw.x))*uf);}
     if(vE.y<1.5&&k>.5){float gn=fbm(vW.xz*.3),gf=mix(.5,vn(vW.xz*6.),nr);c=mix(vec3(.10,.17,.045),vec3(.17,.25,.07),gn)*(.75+.5*gf);
       c=mix(c,vec3(.30,.07,.12),step(.72,vn(vW.xz*vec2(.35)))*step(.4,gf)*nr*.8);c=mix(c,vec3(.44,.38,.29),smoothstep(5.,6.2,k+gn));}
     c=mix(c,kc,kb);c*=1.-.35*bar(k,.33,.06,w);

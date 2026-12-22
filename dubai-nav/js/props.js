@@ -70,7 +70,7 @@ export function signalGeometry() {
   const p = [paint(new THREE.CylinderGeometry(.08, .1, 5.6, 6).translate(0, 2.8, 0), 0x3a3d40), strut([0, 5.5, 0], [0, 5.7, -4.4], .06, 0x3a3d40)];
   for (const z of [-4.2, 0]) {
     const y = z ? 5.6 : 3.6;
-    p.push(boxAt(.28, 1, .34, 0, y, z, 0x101214), boxAt(.03, .22, .22, -.16, y - .3, z, 0x27e08a, 0x18e07a), boxAt(.03, .22, .22, -.16, y, z, 0x2b2208), boxAt(.03, .22, .22, -.16, y + .3, z, 0x2c0808));
+    p.push(boxAt(.28, 1, .34, 0, y, z, 0x101214), boxAt(.04, 1.24, .58, .1, y, z, 0x15181a), boxAt(.05, 1.3, .64, .13, y, z, 0xd8d6cc), boxAt(.03, .22, .22, -.16, y - .3, z, 0x06210f), boxAt(.03, .22, .22, -.16, y, z, 0x2b2208), boxAt(.03, .22, .22, -.16, y + .3, z, 0x2c0808));
   }
   return merge(p);
 }

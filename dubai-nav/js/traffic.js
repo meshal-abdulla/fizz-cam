@@ -42,7 +42,7 @@ export class Traffic {
   }
   // free road ahead of `a`: bumper gap and speed of whatever is in its path
   ahead(a) {
-    const ca = Math.cos(a.h), sa = Math.sin(a.h); let gap = 1e9, gv = 0;
+    const ca = Math.cos(a.h), sa = Math.sin(a.h); let gap = 1e9, gv = 0, by = null;
     const see = b => {
       const dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dx) + Math.abs(dz) > 85 || Math.abs(a.y - b.y) > 3) return; const f = dx * ca + dz * sa, l = -dx * sa + dz * ca; if (f < -a.L) return;
       const D = wrap(b.h - a.h), c = Math.abs(Math.cos(D)), s = Math.abs(Math.sin(D)), hl = (b.L * c + b.W * s) / 2, hw = (b.W * c + b.L * s) / 2, g = f - a.L / 2 - hl, side = Math.abs(l) - a.W / 2 - hw, ego = b === this.ego;
@@ -52,12 +52,12 @@ export class Traffic {
       if (g > 0) { if (side < .25 && g < gap) { gap = g; gv = b.v * Math.max(0, Math.cos(D)); } }
       else if (side < .55 && (ego || (Math.abs(f) < .5 ? b.id < a.id : f > 0))) { gap = Math.min(gap, 2); gv = Math.max(0, b.v - 3); }   // side by side in a merge: drop back
     };
-    see(this.ego); for (const b of this.a) if (b !== a) see(b); return [gap, gv];
+    see(this.ego); for (const b of this.a) if (b !== a) { const g = gap; see(b); if (gap < g) by = b; } return [gap, gv, by];
   }
   tick(dt, E, route) {
     const G = this.G, ego = this.setEgo(E); for (let i = 0; i < 3 && this.a.length < this.max; i++) this.spawn(!this.full); if (this.a.length >= this.max * .9 || ++this.tries > 160) this.full = true;
     for (const a of this.a) {
-      const e = G.e[a.d >> 1], [gap, gv] = this.ahead(a); if (a.nx === undefined) this.pick(a);
+      const e = G.e[a.d >> 1]; let [gap, gv, by] = this.ahead(a); const hold = G.signals.hold(a.d, a.s + a.L / 2, a.v); a.red = hold !== null && hold < 3 || !!(by && by.red && gap < 9); if (hold !== null && hold + 2.8 < gap) { gap = hold + 2.8; gv = 0; } if (a.nx === undefined) this.pick(a);
       let vt = e.sp / 3.6 * a.f * (e.link ? .8 : 1); if (a.turn) vt = Math.min(vt, (a.L > 9 ? 4 : 5.5) + Math.max(0, e.L - a.s) * .25); if (a.nx === null) vt = Math.min(vt, Math.max(.5, (e.L - a.s) * .4)); if (a.bend > 0) { vt = Math.min(vt, 7); a.bend -= a.v * dt; }
       vt = Math.min(vt, Math.max(0, gv + (gap - 2.8 - a.v * 1.15) * .6)); a.v = Math.max(0, a.v + Math.max(-7.5 * dt, Math.min(2.1 * dt, vt - a.v)));
       const o = { d: a.d, s: a.s, nx: a.nx, turn: a.turn, off: a.off, h: a.h, x: a.x, z: a.z, y: a.y, l: a.l, p: a.p, bend: a.bend, ex: a.ex, ez: a.ez };
@@ -69,14 +69,14 @@ export class Traffic {
       }
       this.place(a, dt);
       if (touch(a, ego) || this.a.some(b => b !== a && !b.dead && touch(a, b))) { Object.assign(a, o); a.v *= .4; }
-      a.stuck = a.v < .3 ? a.stuck + dt : 0; const d = Math.hypot(a.x - ego.x, a.z - ego.z), behind = (a.x - ego.x) * Math.cos(ego.h) + (a.z - ego.z) * Math.sin(ego.h) < -20;
+      a.stuck = a.red ? 0 : a.v < .3 ? a.stuck + dt : 0; const d = Math.hypot(a.x - ego.x, a.z - ego.z), behind = (a.x - ego.x) * Math.cos(ego.h) + (a.z - ego.z) * Math.sin(ego.h) < -20;
       if (d > 480 || a.stuck > 7 && (d > 130 || behind) || a.stuck > 25) a.dead = 1;
     }
     this.a = this.a.filter(a => !a.dead);
     // what is in front of the car along its own route, bends included
     let lead = 1e9, lv = 0, who = null; if (route) { const i0 = route.idx(E.s); for (const a of this.a) { if (Math.abs(a.x - E.x) + Math.abs(a.z - E.z) > 110 || Math.abs(a.y - E.y) > 3) continue; let b = 1e9, k = i0; for (let i = i0; i < Math.min(route.X.length, i0 + 32); i++) { const d = Math.hypot(route.X[i] - a.x, route.Z[i] - a.z); if (d < b) { b = d; k = i; } } if (k === i0 && (a.x - E.x) * Math.cos(E.a) + (a.z - E.z) * Math.sin(E.a) < 0) continue;
       const D = Math.abs(wrap(a.h - route.head(k))), c = Math.abs(Math.cos(D)), s = Math.sin(D), side = b - (EGO.W + a.W * c + a.L * s) / 2; if (side > .25) continue; const g = route.S[k] - E.s - (EGO.L + a.L * c + a.W * s) / 2; if (g < lead) { lead = g; lv = a.v * Math.max(0, Math.cos(D)); who = a; } } }
-    this.wait = E.v < .3 && who && lead < 7 ? (this.wait || 0) + dt : 0; if (this.wait > 9) { who.dead = 1; this.a = this.a.filter(a => !a.dead); this.wait = 0; }
+    this.wait = E.v < .3 && who && lead < 7 && !who.red ? (this.wait || 0) + dt : 0; if (this.wait > 9) { who.dead = 1; this.a = this.a.filter(a => !a.dead); this.wait = 0; }
     this.draw(); return { lead, lv };
   }
   pick(a) {

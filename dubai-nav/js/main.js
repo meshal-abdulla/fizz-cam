@@ -8,6 +8,7 @@ import { U, skyMaterial, routeMaterial } from './materials.js';
 import { World } from './world.js';
 import { Graph } from './nav.js';
 import { Traffic } from './traffic.js';
+import { Signals } from './signals.js';
 import { lexusLX, contactShadows } from './props.js';
 import { UI } from './ui.js';
 
@@ -49,7 +50,7 @@ class App {
     this.skyM = skyMaterial(); const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), this.skyM); sky.frustumCulled = false; sky.renderOrder = 5; this.skyM.depthTest = true; this.skyM.depthFunc = THREE.LessEqualDepth; s.add(sky);
     const L = this.sun = new THREE.DirectionalLight(0xffffff, 3); L.castShadow = true; L.shadow.mapSize.set(opt.shadow, opt.shadow); L.shadow.radius = 2.2; s.add(L, L.target);
     this.pm = new THREE.PMREMGenerator(gl); this.envScene();
-    this.world = new World(s, data, G, opt);
+    G.signals = new Signals(G); this.world = new World(s, data, G, opt); s.add(G.signals.m);
     this.traffic = new Traffic(s, G, opt.traffic);
     this.car = lexusLX(); s.add(this.car); this.carShade = contactShadows(1); this.carShade.count = 1; this.carShade.setMatrixAt(0, new THREE.Matrix4().makeScale(5.9, 1, 2.75).setPosition(0, .025, 0)); this.car.add(this.carShade);
     const hl = this.head = new THREE.SpotLight(0xfff1dc, 0, 95, .42, .7, 1.1); hl.position.set(2.7, .93, 0); hl.target.position.set(30, -1.2, 0); this.car.add(hl, hl.target);
@@ -86,7 +87,7 @@ class App {
   // ---- navigation ----
   setDest(dest, { from = null, heading = this.ego.a } = {}) {
     const r = this.G.plan(from || { x: this.ego.x, z: this.ego.z }, dest, heading); if (!r) { this.ui.toast('No drivable route found to ' + dest.name); return false; }
-    this.route = r; this.dest = dest; const p = r.pose(0), keep = Math.hypot(p.x - this.ego.x, p.z - this.ego.z) < 25; Object.assign(this.ego, { s: 0, x: p.x, z: p.z, y: p.y, a: p.a }); if (!keep) { this.ego.v = 0; this.heading = p.a; this.traffic.a = []; this.traffic.full = false; this.traffic.tries = 0; }
+    this.route = r; this.dest = dest; this.stops = r.legs.filter(l => l.s1 - l.s0 > 3 && this.G.signals.by.has(l.d)).map(l => ({ d: l.d, s: l.s1 - (l.e.L - this.G.signals.line(l.d)) })); this.world.kerbs.setRoute(r); const p = r.pose(0), keep = Math.hypot(p.x - this.ego.x, p.z - this.ego.z) < 25; Object.assign(this.ego, { s: 0, x: p.x, z: p.z, y: p.y, a: p.a }); if (!keep) { this.ego.v = 0; this.heading = p.a; this.traffic.a = []; this.traffic.full = false; this.traffic.tries = 0; }
     this.traffic.clear(this.ego); this.playing = true; this.arrived = false; this.drawRoute(); const q = r.pose(r.L); this.pin.position.set(q.x, q.y, q.z); this.pin.visible = true; this.map.follow = true; this.said = new Set(); this.ui.onRoute(r); return true;
   }
   endRoute() { this.route = null; this.dest = null; if (this.ribbon) this.ribbon.visible = false; this.pin.visible = false; this.ego.v = 0; this.ui.onRoute(null); }
@@ -140,6 +141,7 @@ class App {
     else if (this.playing) {
       let v = r.pose(E.s).v; if (r.L - E.s < 1.5) v = 0; else v = Math.max(v, 1.2);
       v = Math.min(v, Math.max(0, env.lv + (env.lead - 3.5 - E.v * 1.1) * .55)); E.v += clamp(v - E.v, -7 * dt, 2.4 * dt); E.v = Math.max(0, E.v);
+      if (this.stops) { const f = E.s + 2.56, q = this.stops.find(q => q.s > f - 1.2); if (q && q.s - f < 90 && this.G.signals.hold(q.d, this.G.signals.line(q.d) - (q.s - f), E.v) !== null) { const v1 = Math.sqrt(2 * 2.3 * Math.max(0, q.s - f - .4)); if (v1 < E.v) E.v = Math.max(v1, E.v - 7 * dt); if (q.s - f < .41 || E.v < .12) E.v = 0; this.red = true; } else this.red = false; }
       const n = r.pose(E.s + E.v * dt); if (this.traffic.hits(n.x, n.z, n.a, n.y)) { E.v = 0; } else E.s += E.v * dt;
     }
     if (r.L - E.s < 4 && !this.arrived) { this.arrived = true; this.playing = false; E.v = 0; this.ui.arrive(this.dest); }
@@ -147,7 +149,7 @@ class App {
   }
   frame(now) {
     requestAnimationFrame(this.frame); let dt = Math.min(.1, (now - this.last) / 1000); this.last = now; if (document.hidden) return;
-    const n = this.simSpeed; for (let i = 0; i < n; i++) this.drive(dt); this.world.tickTrains(this.playing ? dt * n : 0); U.uTime.value += dt;
+    const n = this.simSpeed; for (let i = 0; i < n; i++) { if (this.playing || !this.route) this.G.signals.tick(dt); this.drive(dt); } this.world.tickTrains(this.playing ? dt * n : 0); U.uTime.value += dt;
     this.heading += wrap(this.ego.a - this.heading) * (1 - Math.exp(-dt * 2.6 * Math.max(1, n * .7)));
     if (this.to) { this.tt = Math.min(1, this.tt + dt / 1.4); const f = this.tt * this.tt * (3 - 2 * this.tt), a = this.from, b = this.to, c = this.cur; c.dir.copy(a.dir).lerp(b.dir, f).normalize(); for (const k of ['sun', 'zen', 'hor']) c[k].copy(a[k]).lerp(b[k], f); for (const k of ['si', 'amb', 'exp', 'night', 'glow', 'cl', 'bloom']) c[k] = a[k] + (b[k] - a[k]) * f; this.applyTod(c); if (this.tt === 1 || (this.ec = (this.ec || 0) + 1) % 12 === 0) this.bakeEnv(); if (this.tt === 1) this.to = null; }
     this.ui.tick(this, now); if (this.mode === 'calm' && !this.booting) return;
@@ -176,6 +178,7 @@ class App {
     const L = this.sun, q = L.shadow.camera, tx = box * 2 / opt.shadow, d = U.uSun.value; if (this.box !== box) { this.box = box; Object.assign(q, { left: -box, right: box, top: box, bottom: -box, near: 1, far: 2 * (this.sd = box * 1.25 + 1100) }); q.updateProjectionMatrix(); L.shadow.normalBias = tx * .7; L.shadow.bias = -tx * .5 / q.far; }
     const z = d, x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), c = new THREE.Vector3(cx, 0, cz), u = Math.round(c.dot(x) / tx) * tx, v = Math.round(c.dot(y) / tx) * tx, w = c.dot(z); L.target.position.set(0, 0, 0).addScaledVector(x, u).addScaledVector(y, v).addScaledVector(z, w); L.position.copy(L.target.position).addScaledVector(z, this.sd); L.target.updateMatrixWorld();
     this.gl.shadowMap.autoUpdate = this.mode !== 'map' || (this.sf = (this.sf || 0) + 1) % 3 === 0;
+    this.world.kerbs.update(E.x, E.z, this.mode !== 'map' || this.map.d < 900); this.G.signals.draw(this.world.tiles.values(), E.x, E.z);
     const pend = this.world.update(this.mode === 'map' ? cx : E.x, this.mode === 'map' ? cz : E.z, view, this.booting ? 3 : 1);
     if (this.booting && (pend < 2 || (this.bootT = (this.bootT || 0) + dt) > 9)) { this.booting = false; $('load').classList.add('done'); setTimeout(() => $('load').remove(), 700); }
   }

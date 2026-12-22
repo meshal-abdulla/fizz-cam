@@ -21,6 +21,13 @@ export class Graph {
     this.cell = new Map(); const C = 120;
     for (const e of this.e) { let last = ''; for (let i = 0; i < e.p.length - 2; i += 2) { const L = Math.hypot(e.p[i + 2] - e.p[i], e.p[i + 3] - e.p[i + 1]), m = Math.ceil(L / 60); for (let q = 0; q <= m; q++) { const t = m ? q / m : 0, k = Math.floor((e.p[i] + (e.p[i + 2] - e.p[i]) * t) / C) + '_' + Math.floor((e.p[i + 1] + (e.p[i + 3] - e.p[i + 1]) * t) / C); if (k !== last) { last = k; let l = this.cell.get(k); if (!l) this.cell.set(k, l = []); if (l.at(-1) !== e.id) l.push(e.id); } } } }
   }
+  // is (x,z) within m metres of a carriageway other than `own`, whose surface lies between y0 and y1?
+  onRoad(x, z, m = 0, own = -1, y1 = 1e9, y0 = -1e9) {
+    const C = 24; if (!this.seg) { this.seg = new Map(); for (const e of this.e) { if (e.tun) continue; const r = e.w / 2 + 2; for (let i = 0; i < e.p.length - 2; i += 2) { const L = Math.hypot(e.p[i + 2] - e.p[i], e.p[i + 3] - e.p[i + 1]), q = Math.max(1, Math.ceil(L / 12)), seen = new Set(); for (let k = 0; k <= q; k++) { const u = e.p[i] + (e.p[i + 2] - e.p[i]) * k / q, v = e.p[i + 1] + (e.p[i + 3] - e.p[i + 1]) * k / q; for (let a = Math.floor((u - r - 6) / C); a <= (u + r + 6) / C; a++) for (let b = Math.floor((v - r - 6) / C); b <= (v + r + 6) / C; b++) { const c = a * 100003 + b; if (!seen.has(c)) { seen.add(c); let l = this.seg.get(c); if (!l) this.seg.set(c, l = []); l.push(e.id, i); } } } } } }
+    const l = this.seg.get(Math.floor(x / C) * 100003 + Math.floor(z / C)); if (!l) return false;
+    for (let k = 0; k < l.length; k += 2) { if (l[k] === own) continue; const e = this.e[l[k]], i = l[k + 1], ax = e.p[i], az = e.p[i + 1], dx = e.p[i + 2] - ax, dz = e.p[i + 3] - az, r = e.w / 2 + m; const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), a = ax + dx * u - x, b = az + dz * u - z; if (a * a + b * b >= r * r) continue; const y = this.nh[e.a] + (this.nh[e.b] - this.nh[e.a]) * (e.s[i / 2] + u * Math.hypot(dx, dz)) / e.L; if (y <= y1 && y >= y0) return true; }
+    return false;
+  }
   end(d) { return d & 1 ? this.e[d >> 1].a : this.e[d >> 1].b; }
   // nearest drivable edges: [{e,t(m along),d}]
   near(x, z, max = 8, filter = null) {

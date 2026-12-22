@@ -394,7 +394,7 @@ def guess(i):
 CUSTOM={'burj khalifa':0,'burj al arab':0,'museum of the future':0,'dubai frame':0,'cayan tower':0,'ain dubai':0}
 cust={}; est=0
 tiles=C.defaultdict(list); sky=[]; TS=1500; roofs=[]
-APT={'5636c773':22,'d4cda266':10,'5005d481':7,'b68c482c':7.5,'a212b824':8}   # Concourse D, Terminal 1, Terminal 3 and its roof, west pier
+APT={'5636c773':22,'d4cda266':10,'5005d481':7,'b68c482c':7.5,'a212b824':8,'a9edf150':36,'88931fd4':36}   # Concourse D, Terminal 1, Terminal 3 and its roof, west pier, Emirates' two car parks (13 levels)
 LANDSIDE=shapely.Polygon([(8900,-9760),(9973,-8985),(10300,-9000),(10250,-9450),(9900,-9700),(9680,-9380),(9078,-9800)])
 def bclass(x,H,a,i):
   c=x['class'] or '';s=x['subtype'] or ''; r=hsh(x['id'])%100
@@ -434,6 +434,8 @@ def color(x):
   return int(c[1:],16) if c and re.match('^#[0-9a-fA-F]{6}$',c) else 0
 labels=[]
 WAFI={'d1d8462c-4b08-48e8-98ff-583b15235431':14,'1f0e2c3a-b09a-4667-b304-0a9df8edce70':12,'4e8809f8-9594-4a80-a25a-e891d3e12394':0,'85a327ae-8173-4756-8161-30fe68dd8250':0,'e8990747-c03a-43dd-9fa6-c936436a8546':0,'bfc1a2db-57db-4b76-b0fa-95125dd9115b':0,'e6e1d150-d42c-4565-ae74-a2911cacd281':14}
+_lt=STRtree(lines)
+def small_near(i): return _lt.query(geo[i].buffer(9)).tolist()
 for i,x in enumerate(B):
   if x['is_underground'] or not(X0<cen[i][0]<X1 and Z0<cen[i][1]<Z1): continue
   n=name(x['names']); ln=n.lower()
@@ -445,6 +447,8 @@ for i,x in enumerate(B):
   cur=i
   # Wafi is modelled by hand in js/wafi.js: keep the mall and podium as plain stone blocks, drop what the model replaces
   if x['id'][:8] in('27da931c','e0edca72','33aee12d') and n.startswith('Concourse'): continue   # modelled in js/airport.js
+  if x['id'][:8] in('91a0500e','90092043'): continue   # hotel and airline headquarters, modelled in js/garhoud.js
+  if x['class']=='train_station' and any(math.hypot(q['x']-cen[i][0],q['z']-cen[i][1])<45 for q in stations): continue   # the golden station shell stands here
   if x['id'] in WAFI:
     if WAFI[x['id']]==14 and area[i]>9999: geo[i]=geo[i].difference(shapely.box(6131,-7256,6175,-7203)); cust['wafi']=[np.round([v for p in r.coords for v in p],1).tolist() for r in [geo[i].exterior,*geo[i].interiors]]   # the Raffles porch is modelled
     if WAFI[x['id']]: emit(geo[i],0,WAFI[x['id']],5,1,False,0xd8c6a6)
@@ -461,7 +465,8 @@ for i,x in enumerate(B):
       continue
     H=min(guess(i),5.5);est+=1
   if not H: H=guess(i);est+=1
-  if shapely.box(5925,-7480,6080,-7340).contains(geo[i]): emit(geo[i],0,min(H,6),5,1,False,0xd8c6a6); continue   # pavilions in the mall's courtyard
+  if shapely.box(5925,-7480,6080,-7340).contains(geo[i]): continue   # Khan Murjan's pavilions, modelled in js/wafi.js
+  if area[i]<120 and not hk(x) and (any(edges[j]['k']<=5 for j in under[i]) or any(edges[j]['k']<=5 and edges[j]['lv']<=0 and not edges[j]['tun'] and lines[j].distance(geo[i])<edges[j].get('w',7)/2-.4 for j in small_near(i))): continue   # gate cabins and gantries drawn across a main carriageway
   if n=='Emirates Towers': pass
   seed=hsh(x['id'])%1000; st=bclass(x,H,area[i],i); tall=H>=55
   ps=[p for p in PT[x['id']] if not p['is_underground']] if x['has_parts'] else []
