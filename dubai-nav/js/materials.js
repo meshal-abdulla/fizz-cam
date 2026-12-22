@@ -275,6 +275,9 @@ const ROAD = {
   if(cl>6.5&&vW.x>5936.&&vW.x<6206.&&vW.z>-7476.&&vW.z<-7312.){ // Wafi's own drives are laid in grey blocks
     vec2 t=vec2(s*4.4,x*8.8);t.x+=.5*mod(floor(t.y),2.);vec2 tw=vec2(ws*4.4,wx*8.8);float bf=1.-smoothstep(.25,.9,max(tw.x,tw.y));
     as=mix(vec3(.20,.215,.235),vec3(.26,.27,.285),n)*(1.-.3*(1.-pulse(t.y,.06,1.,tw.y)*pulse(t.x,.04,1.,tw.x))*bf)*(1.+.22*(h21(floor(t))-.5)*bf);}
+  if(cl>6.5){float gr=length(vW.xz-vec2(5953.2,-7549.));if(gr<18.6){ // the road round the obelisk is painted gold; tyres have worn it a little
+    float gp=1.-smoothstep(17.8-fwidth(gr),17.8+fwidth(gr),gr),wr=exp(-pow((gr-14.1)/.35,2.))+exp(-pow((gr-15.9)/.35,2.));
+    as=mix(as,vec3(.60,.31,.035)*(.86+.2*n)*(.92+.16*fine)*(1.-.2*wr),gp*.96);gM=max(gM,gp*.8);}}
   diffuseColor.rgb=as;`,
   rough: 'roughnessFactor=mix(.82-.12*n,.6,gM);',
   emis: `if(uNight>.01){float lp_=.5+.5*cos((vR.y-17.)*6.28318/35.);float k=vE.y<4.5?1.:.45;

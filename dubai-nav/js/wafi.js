@@ -298,13 +298,13 @@ function statues(S, Q, G, rp, plane, graph) {
   { // east drive-through: queens on the piers, tall relief pylon beside it
     const a = Math.atan2(-.76, .65), at = frame(6093, -7393, a); for (const s of [-1, 1]) add(queen(), at(1.2, s * 5.2), a, .95, .3); const p = at(.6, -13); rp(p[0], p[1], a); const reg = canvasMat(640, 800, registers), q = at(.6, -13 + 5.05); plane(4, 13, reg, q[0], 9.2, q[1], a + Math.PI / 2, Math.atan(.9 / 17.5));
   }
-  { // the roundabout between the mall and the Sofitel: replica of the Luxor obelisk of Paris, gold tip, gold-painted island
-    const x = 5953.2, z = -7549, a = -.64, r = 12, P = l => S.push(...put(l, x, 0, z, a)), GILT = 0xdc9a14, W = 0x8f8a80;
-    const isl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .22, 72).translate(x, .1, z), new THREE.MeshStandardMaterial({ color: GILT, roughness: .4, metalness: .3, emissive: 0x3a2400, envMapIntensity: 1 })); isl.receiveShadow = true; isl.name = 'gold roundabout'; G.add(isl);
+  { // the roundabout between the mall and the Sofitel: replica of the Luxor obelisk of Paris, gold tip, on a stone-paved island; the road round it is painted gold (js/materials.js)
+    const x = 5953.2, z = -7549, a = -.64, r = 12, P = l => S.push(...put(l, x, 0, z, a)), W = 0x8f8a80;
+    const isl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .22, 72).translate(x, .1, z), new THREE.MeshStandardMaterial({ color: 0xb9ae9a, roughness: .85, metalness: 0 })); isl.receiveShadow = true; isl.name = 'roundabout'; G.add(isl);
     for (let i = 0; i < 48; i++) { const q = i / 48 * Math.PI * 2; S.push(paint(new THREE.BoxGeometry(.32, .3, r * Math.PI * 2 / 48 + .02).rotateY(-q).translate(x + Math.cos(q) * r, .15, z + Math.sin(q) * r), i & 1 ? 0x1d1d1c : 0xe9c23a)); }
     P([boxAt(8.4, .45, 8.4, 0, .4, 0, W), boxAt(7.2, .45, 7.2, 0, .85, 0, W), boxAt(6, .5, 6, 0, 1.3, 0, W), frustum(2.1, 2.1, 1.95, 1.95, 4.6, 0xa39d92).translate(0, 1.5, 0), boxAt(4.7, .5, 4.7, 0, 6.3, 0, W), boxAt(4, .6, 4, 0, 6.8, 0, W),
-      frustum(1.5, 1.5, 1.02, 1.02, 23, 0x86602a, 0x3a2408).translate(0, 7.1, 0), paint(new THREE.ConeGeometry(1.02 * Math.SQRT2, 3, 4).rotateY(Math.PI / 4).translate(0, 31.6, 0), 0xf0b640, 0x5a3a0c)]);
-    const m = canvasMat(384, 3072, (g, w, h) => { g.strokeStyle = '#f0c56c'; for (let i = 0; i < 3; i++) column(g, w * (.18 + i * .32), 20, h - 40, w * .27, i * 2 + 3, i === 1); }); for (let i = 0; i < 4; i++) { const q = a + i * Math.PI / 2, d = 1.26 + .03; plane(2.05, 22.2, m, x + Math.cos(q) * d, 18.6, z + Math.sin(q) * d, q, Math.atan(.48 / 23)); }
+      frustum(1.5, 1.5, 1.02, 1.02, 23, 0x4b3f2c, 0x2a1c08).translate(0, 7.1, 0), paint(new THREE.ConeGeometry(1.02 * Math.SQRT2, 3, 4).rotateY(Math.PI / 4).translate(0, 31.6, 0), 0xc9a45a, 0x5a3a0c)]);
+    const m = canvasMat(384, 3072, (g, w, h) => { g.strokeStyle = '#c79f55'; for (let i = 0; i < 3; i++) column(g, w * (.18 + i * .32), 20, h - 40, w * .27, i * 2 + 3, i === 1); }); for (let i = 0; i < 4; i++) { const q = a + i * Math.PI / 2, d = 1.26 + .03; plane(2.05, 22.2, m, x + Math.cos(q) * d, 18.6, z + Math.sin(q) * d, q, Math.atan(.48 / 23)); }
     for (let i = 0; i < 4; i++) { const q = a + Math.PI / 4 + i * Math.PI / 2; S.push(paint(new THREE.CylinderGeometry(.25, .3, .4, 10).translate(x + Math.cos(q) * 7.5, .4, z + Math.sin(q) * 7.5), 0x2a2c2e, 0xffd9a0)); }
   }
   needle(6171, -7323, -.79, 28, 3.3, 0x86695a, '#7a5548');                       // the obelisk on the corner by Raffles
