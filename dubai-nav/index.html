@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="reality" data-tod="day">
+<head>
+<meta charset="utf-8">
+<title>Dubai 3D navigation</title>
+<meta name="claude:search" content="A 3D driving navigation map of Dubai with lifelike buildings, streets, traffic and landmarks, in the manner of a Tesla in-car reality view. Search a place or tap the map to get a route, then watch the car drive it with turn directions, speed limit and arrival time. Switch between street-level view, aerial map and calm mode, in daylight, sunset or night. Also a city simulator or GPS sat nav demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#b9cde0">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" aria-label="3D view of Dubai"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+
+  <section id="drive" aria-label="Driving">
+    <div class="speed"><output id="spd">0</output><span>km/h</span><b id="lim" aria-label="Speed limit" hidden></b></div>
+    <p id="road">Sheikh Zayed Road</p>
+    <div id="turn" hidden><span id="ticon"></span><div><strong id="tdist"></strong><p id="ttext"></p></div><span id="then" hidden></span></div>
+  </section>
+
+  <div id="tools">
+    <button id="where" class="pill"><svg viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 21 21"/></svg>Navigate</button>
+    <div class="seg" role="group" aria-label="Time of day">
+      <button data-t="day" aria-pressed="true" aria-label="Day" title="Day"><svg viewBox="0 0 24 24"><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
+      <button data-t="sunset" aria-pressed="false" aria-label="Sunset" title="Sunset"><svg viewBox="0 0 24 24"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v5M9 6.5l3 3 3-3M4 11l2 1.5M20 11l-2 1.5M7 21.5h10"/></svg></button>
+      <button data-t="night" aria-pressed="false" aria-label="Night" title="Night"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></button>
+    </div>
+  </div>
+
+  <div id="mapctl" role="group" aria-label="Map controls">
+    <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
+    <button id="north" aria-label="Switch north up or heading up" title="North up"><svg viewBox="0 0 24 24"><path d="M12 3l5 17-5-4-5 4z"/></svg></button>
+    <button id="overview" aria-label="Show whole route" title="Whole route"><svg viewBox="0 0 24 24"><path d="M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 18h7a3.5 3.5 0 0 0 0-7H9a3 3 0 0 1 0-6h7"/></svg></button>
+    <button id="recenter" aria-label="Recentre on car" title="Recentre"><svg viewBox="0 0 24 24"><path d="M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
+  </div>
+
+  <div id="offer" hidden><div><strong id="oname"></strong><span id="ocat"></span></div><button id="go" class="blue">Drive here</button><button id="nogo" aria-label="Dismiss">✕</button></div>
+
+  <footer>
+    <div class="views" role="group" aria-label="View">
+      <button data-view="reality" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 16v-3l2-5q.5-1.5 2-1.5h8q1.5 0 2 1.5l2 5v3zM4 13h16M6 16v2M18 16v2"/></svg><span>Reality</span></button>
+      <button data-view="map" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg><span>Map</span></button>
+      <button data-view="calm" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12q4.5-5 9 0t9 0M3 17q4.5-5 9 0t9 0"/></svg><span>Calm</span></button>
+    </div>
+    <div id="trip" hidden>
+      <div class="to"><strong id="dname"></strong><div class="track"><i id="done"></i></div></div>
+      <dl><div><dd id="eta">–</dd><dt>arrival</dt></div><div><dd id="mins">–</dd><dt>min</dt></div><div><dd id="dist">–</dd><dt id="distu">km</dt></div></dl>
+      <div class="act">
+        <button id="play" data-on="true" aria-label="Pause drive"><svg class="pa" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><svg class="pl" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
+        <button id="rate" aria-label="Simulation speed" title="Simulation speed">1×</button>
+        <button id="voice" aria-pressed="false" aria-label="Voice guidance" title="Voice guidance"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4zM16.5 9q2 3 0 6M19 6.5q4 5.5 0 11"/></svg></button>
+        <button id="gps" aria-pressed="false" aria-label="Use live GPS" title="Use live GPS" hidden><svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg></button>
+        <button id="end">End</button>
+      </div>
+    </div>
+  </footer>
+  <p id="credit">© OpenStreetMap contributors, Overture Maps, Microsoft. Contains modified Copernicus Sentinel data 2026. Demo only: traffic is simulated.</p>
+  <div id="toast" role="status" hidden></div>
+
+  <div id="search" role="dialog" aria-label="Search destination" hidden>
+    <div class="box"><div class="row"><input id="q" type="search" placeholder="Where in Dubai?" autocomplete="off" aria-label="Destination"><button id="close" aria-label="Close search">✕</button></div><ul id="list"></ul></div>
+  </div>
+  <div id="load"><div><h1>Dubai</h1><div class="track"><i id="bar"></i></div><p id="loadmsg">Loading the city</p></div></div>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

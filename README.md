@@ -15,3 +15,6 @@ On iPhone, open the link in Safari, then Share → **Add to Home Screen** for a 
 ## Run it yourself
 It is a static site: serve the folder over HTTPS (the camera needs it), e.g. GitHub Pages.
 Face tracking uses Google's MediaPipe Face Landmarker (Apache 2.0), bundled in `vendor/`.
+
+## Also in this repo
+[`dubai-nav/`](dubai-nav/) is a separate app: a 3D driving navigation map of Dubai.

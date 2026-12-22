@@ -1,0 +1,189 @@
+// Streams the city around the camera: buildings, roads, bridges, trees, lamps, metro.
+import * as THREE from 'three';
+import * as M from './materials.js';
+import { Facades, ringOf, triangulate, merge, paint, boxAt, strut } from './geom.js';
+import { vegetation, lampGeometry, signalGeometry, trainCarGeometry } from './props.js';
+import { buildLandmarks } from './landmarks.js';
+
+const hash = n => { n = Math.sin(n * 127.1) * 43758.5453; return n - Math.floor(n); };
+
+// road ribbons ------------------------------------------------
+class Ribbon {
+  constructor() { this.p = []; this.r = []; this.e = []; this.x = []; this.n = 0; }
+  // pts [x,z,..], cumulative s, half width drawn (dw), half width of carriageway (hw)
+  strip(e, dw, y0, y1, flags) {
+    const p = e.p, n = p.length / 2, hw = e.w / 2;
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 1) * 2, c = Math.min(n - 1, i + 1) * 2, b = i * 2;
+      let ux = p[b] - p[a], uz = p[b + 1] - p[a + 1], vx = p[c] - p[b], vz = p[c + 1] - p[b + 1], ul = Math.hypot(ux, uz), vl = Math.hypot(vx, vz);
+      if (!ul) { ux = vx; uz = vz; ul = vl; } if (!vl) { vx = ux; vz = uz; vl = ul; } ul ||= 1; vl ||= 1;
+      let tx = ux / ul + vx / vl, tz = uz / ul + vz / vl; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      const k = Math.min(1.6, 1 / Math.max(.4, tx * ux / ul + tz * uz / ul)), y = y0 + (y1 - y0) * e.s[i] / e.L;
+      for (const sd of [-1, 1]) { this.p.push(p[b] - tz * sd * dw * k, y, p[b + 1] + tx * sd * dw * k); this.r.push(sd * dw, e.s[i], hw, e.ln); this.e.push(e.L, e.k, e.one, flags); }
+      if (i) { const q = this.n; this.x.push(q - 2, q - 1, q + 1, q - 2, q + 1, q); } this.n += 2;
+    }
+  }
+  disc(x, y, z, r, hw, k) {
+    const q = this.n, N = 14; const v = (a, b) => { this.p.push(a, y, b); this.r.push(r > hw ? r : 0, 0, hw, 1); this.e.push(0, k, 1, 15); this.n++; };
+    v(x, z); for (let i = 0; i < N; i++) v(x + Math.cos(i / N * 6.2832) * r, z + Math.sin(i / N * 6.2832) * r);
+    for (let i = 0; i < N; i++) this.x.push(q, q + 1 + (i + 1) % N, q + 1 + i);
+  }
+  mesh(mat, ro) {
+    if (!this.n) return null; const g = new THREE.BufferGeometry(), nn = new Float32Array(this.n * 3); for (let i = 1; i < nn.length; i += 3) nn[i] = 1;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
+    g.setAttribute('aR', new THREE.Float32BufferAttribute(this.r, 4)); g.setAttribute('aE', new THREE.Float32BufferAttribute(this.e, 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(this.x), 1));
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = ro; return m;
+  }
+}
+
+export class World {
+  constructor(scene, D, G, opt) {
+    Object.assign(this, { scene, D, G, opt }); this.city = D.city; const [x0, z0, x1, z1] = this.city.bounds; this.x0 = x0; this.z0 = z0; this.TS = this.city.tile;
+    M.U.uBounds.value.set(x0, z0, x1, z1);
+    this.mat = { fac: M.facadeMaterial(), road: M.roadMaterial(), deck: M.deckMaterial(), walk: M.sidewalkMaterial(), zebra: M.zebraMaterial(), prop: M.propMaterial({ roughness: .6, metalness: .2, name: 'prop' }), conc: M.propMaterial({ roughness: .9, metalness: 0, name: 'conc' }) };
+    this.veg = vegetation(); this.lampG = lampGeometry(); this.sigG = signalGeometry();
+    this.has = new Set(this.city.tiles.map(t => t[0] + '_' + t[1])); this.tiles = new Map(); this.loading = new Set(); this.ready = []; this.data = new Map();
+    this.edgesBy = new Map(); for (const e of G.e) { const p = G.at(e.id, e.L / 2), k = this.key(p.x, p.z); (this.edgesBy.get(k) || this.edgesBy.set(k, []).get(k)).push(e); }
+    this.crossBy = new Map(); const c = D.land.cross; for (const q of c) { const k = this.key(q[0] / 10, q[1] / 10); (this.crossBy.get(k) || this.crossBy.set(k, []).get(k)).push(q); }
+    this.skyBy = new Map(); for (const b of D.sky) { const r = ringOf(b[4][0])[0], k = this.key(r[0], r[1]); (this.skyBy.get(k) || this.skyBy.set(k, []).get(k)).push(b); }
+    this.base();
+  }
+  key(x, z) { return Math.floor((x - this.x0) / this.TS) + '_' + Math.floor((z - this.z0) / this.TS); }
+  base() {
+    const s = this.scene, add = (m, ro) => { m.renderOrder = ro; s.add(m); return m; };
+    const gp = new THREE.PlaneGeometry(90000, 90000, 60, 60).rotateX(-Math.PI / 2); this.ground = add(new THREE.Mesh(gp, M.groundMaterial()), -10); this.ground.receiveShadow = true; this.ground.frustumCulled = false;
+    // land-use and water polygons
+    const K = { sand: [0xcdb68c, 2], scrub: [0x7c7a4a, 1], grass: [0x50722f, 1], fairway: [0x5f8a36, 1], paving: [0xb3a690, 3], parking: [0x4b4a48, 5], track: [0xa5532f, 2], pitch: [0x3f7a34, 4], water: [0x000000, 0], pool: [0xffffff, 0] };
+    const mk = () => ({ p: [], c: [], k: [], x: [] }), L = mk(), W = mk(), col = new THREE.Color();
+    for (const [kind, rs] of this.D.land.polys) {
+      const o = kind === 'water' || kind === 'pool' ? W : L, r = rs.map(ringOf), b = o.p.length / 3, [hx, pt] = K[kind]; col.set(hx);
+      const f = triangulate(r); if (!f.length) continue;
+      for (const p of r.flat()) { o.p.push(p[0], 0, p[1]); o.c.push(col.r, col.g, col.b); o.k.push(pt); } for (const q of f) o.x.push(b + q);
+    }
+    for (const [o, m, ro] of [[L, M.landMaterial(), -9], [W, M.waterMaterial(), -8]]) {
+      const g = new THREE.BufferGeometry(), nn = new Float32Array(o.p.length); for (let i = 1; i < nn.length; i += 3) nn[i] = 1;
+      g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(o.k, 1)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(o.x), 1));
+      const q = add(new THREE.Mesh(g, m), ro); q.receiveShadow = true; q.frustumCulled = false;
+    }
+    // the skyline is always loaded, in 3 km blocks so off-screen towers are culled
+    const bl = new Map(); for (const b of this.D.sky) { const r = ringOf(b[4][0])[0], k = Math.floor(r[0] / 3000) + '_' + Math.floor(r[1] / 3000); if (!bl.has(k)) bl.set(k, new Facades()); bl.get(k).building(b); }
+    for (const f of bl.values()) { const m = new THREE.Mesh(f.geometry(), this.mat.fac); m.castShadow = m.receiveShadow = true; s.add(m); }
+    this.landmarks = buildLandmarks(this.city, this.mat.fac); s.add(this.landmarks);
+    this.metro();
+  }
+  metro() {
+    const parts = [], con = 0xc2bdb2; this.lines = [];
+    const sweep = (P, prof, hex) => { // profile [[side,up]...] closed, along P[[x,y,z]]
+      const pos = [], F = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1; return prof.map(([s, u]) => [p[0] - dz / l * s, p[1] + u, p[2] + dx / l * s]); });
+      for (let i = 1; i < F.length; i++) for (let j = 0; j < prof.length; j++) { const k = (j + 1) % prof.length, a = F[i - 1][j], b = F[i][j], c = F[i][k], d = F[i - 1][k]; pos.push(...a, ...b, ...c, ...a, ...c, ...d); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return paint(g, hex);
+    };
+    for (const r of this.D.land.rail) {
+      if (r.k === 'tram') continue; const y = r.k === 'monorail' ? 8 : r.l >= 3 ? 10.5 : 4 + r.l * 2.6, P = [], S = [0];
+      for (let i = 0; i < r.p.length; i += 2) { const q = [r.p[i] / 10, y, r.p[i + 1] / 10]; if (P.length) S.push(S.at(-1) + Math.hypot(q[0] - P.at(-1)[0], q[2] - P.at(-1)[2])); P.push(q); }
+      const L = S.at(-1); if (L < 60) continue; const mono = r.k === 'monorail';
+      parts.push(sweep(P, mono ? [[-.5, -1.4], [.5, -1.4], [.5, 0], [-.5, 0]] : [[-1.4, -2.2], [1.4, -2.2], [2.7, -.6], [2.75, .75], [2.45, .75], [2.4, 0], [-2.4, 0], [-2.45, .75], [-2.75, .75], [-2.7, -.6]], mono ? 0xd0cdc6 : con));
+      const line = { P, S, L, mono }; this.lines.push(line);
+      for (let d = 15; d < L; d += mono ? 28 : 34) { const p = this.along(line, d); parts.push(paint(new THREE.CylinderGeometry(mono ? .6 : .95, mono ? .7 : 1.05, y - 1.5, 10).translate(p.x, (y - 1.5) / 2, p.z), con)); if (!mono) parts.push(paint(new THREE.CylinderGeometry(2.4, .95, 1.6, 10).translate(p.x, y - 2.4, p.z), con)); }
+    }
+    const gold = 0xb89a5a;
+    for (const st of this.D.land.stations) { // golden shell stations
+      const q = [], shell = new THREE.SphereGeometry(1, 44, 14, 0, 6.2832, 0, Math.PI / 2).scale(62, 11.5, 14).translate(0, 9.5, 0);
+      q.push(paint(shell, gold), paint(new THREE.SphereGeometry(1, 44, 8, 0, 6.2832, Math.PI / 2, Math.PI / 2).scale(60, 4, 13.4).translate(0, 9.5, 0), 0x8f8a80), boxAt(112, 1.8, 27, 0, 9.6, 0, 0x1a2329, 0xffc878));
+      for (let x = -52; x <= 52; x += 8) { const w = Math.sqrt(Math.max(0, 1 - (x / 62) ** 2)); let pr = null; for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI, c = [x, 9.5 + Math.sin(a) * 11.7 * w, Math.cos(a) * 14.2 * w]; if (pr) q.push(strut(pr, c, .22, 0x8d7440, null, 4)); pr = c; } }
+      q.push(boxAt(46, 7, 9, 0, 3.5, 0, 0xbab3a4)); for (const g of q) parts.push(g.rotateY(-st.a).translate(st.x, 0, st.z));
+    }
+    const m = new THREE.Mesh(merge(parts), M.propMaterial({ roughness: .62, metalness: .15, side: THREE.DoubleSide, name: 'metro' })); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m);
+    this.lines = this.lines.filter(l => l.L > 700); this.trains = [];
+    for (const l of this.lines) for (let d = 200; d < l.L; d += l.mono ? 2600 : 1900) this.trains.push({ l, d, n: l.mono ? 3 : 5, v: l.mono ? 11 : 19 });
+    this.trainM = new THREE.InstancedMesh(trainCarGeometry(), this.mat.prop, this.trains.reduce((s, t) => s + t.n, 0)); this.trainM.castShadow = true; this.trainM.frustumCulled = false; this.scene.add(this.trainM);
+  }
+  along(l, d) { let i = 1; while (i < l.S.length - 1 && l.S[i] < d) i++; const a = l.P[i - 1], b = l.P[i], f = (d - l.S[i - 1]) / (l.S[i] - l.S[i - 1] || 1); return { x: a[0] + (b[0] - a[0]) * f, y: a[1], z: a[2] + (b[2] - a[2]) * f, a: Math.atan2(b[2] - a[2], b[0] - a[0]) }; }
+  tickTrains(dt) {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(); let k = 0;
+    for (const t of this.trains) { t.d = (t.d + t.v * dt) % (t.l.L - 100); for (let i = 0; i < t.n; i++) { const p = this.along(t.l, t.d + i * 17.7); this.trainM.setMatrixAt(k++, m.compose(v.set(p.x, p.y + .1, p.z), q.setFromAxisAngle(Y, -p.a), one)); } }
+    this.trainM.instanceMatrix.needsUpdate = true;
+  }
+
+  // ---- streaming ----
+  update(x, z, R, budget = 1) {
+    const T = this.TS, ci = (x - this.x0) / T, cj = (z - this.z0) / T, want = [];
+    for (let i = Math.floor(ci - R / T); i <= ci + R / T; i++) for (let j = Math.floor(cj - R / T); j <= cj + R / T; j++) {
+      const k = i + '_' + j, d = Math.hypot(Math.max(0, Math.abs(i + .5 - ci) - .5), Math.max(0, Math.abs(j + .5 - cj) - .5)) * T; if (d < R && (this.has.has(k) || this.edgesBy.has(k))) want.push([d, k]);
+    }
+    want.sort((a, b) => a[0] - b[0]); const keep = new Set(want.map(w => w[1]));
+    for (const [k, t] of this.tiles) { if (!keep.has(k)) { const [i, j] = k.split('_').map(Number); if (Math.hypot(i + .5 - ci, j + .5 - cj) * T > R + T * 1.3) { this.drop(t); this.tiles.delete(k); } } }
+    for (const [, k] of want) { if (this.tiles.has(k) || this.loading.has(k) || this.loading.size > 5) continue; this.fetchTile(k); }
+    for (let b = 0; b < budget && this.ready.length; b++) { const [k, d] = this.ready.shift(); this.loading.delete(k); if (keep.has(k)) { this.tiles.set(k, this.build(k, d)); this.changed = true; } }
+    // detail (trees, lamps) only close to the viewer
+    for (const [k, t] of this.tiles) { const [i, j] = k.split('_').map(Number), d = Math.hypot(Math.max(0, Math.abs(i + .5 - ci) - .5), Math.max(0, Math.abs(j + .5 - cj) - .5)) * T; t.det.visible = d < (this.hideDetail ? 0 : this.opt.detail); }
+    this.pending = want.filter(w => !this.tiles.has(w[1])).length; return this.pending;
+  }
+  async fetchTile(k) {
+    this.loading.add(k); let d = this.data.get(k);
+    if (!d) { d = { b: [], t: [] }; if (this.has.has(k)) try { const r = await fetch(`data/tiles/${k}.json`); if (r.ok) d = await r.json(); else throw 0; } catch { setTimeout(() => this.loading.delete(k), 4000); return; } this.data.set(k, d); if (this.data.size > 70) this.data.delete(this.data.keys().next().value); }
+    this.ready.push([k, d]);
+  }
+  drop(t) { this.scene.remove(t.g); t.g.traverse(o => { if (o.geometry && !o.isInstancedMesh) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
+
+  build(k, d) {
+    const g = new THREE.Group(), det = new THREE.Group(); g.add(det); const [ti, tj] = k.split('_').map(Number), T = this.TS, ox = this.x0 + ti * T, oz = this.z0 + tj * T, G = this.G;
+    // occupancy grid (2.5 m) keeps trees and lamps off roads and out of buildings
+    const C = 2.5, N = T / C, occ = new Uint8Array(N * N), mark = (x, z) => { const i = (x - ox) / C | 0, j = (z - oz) / C | 0; if (x >= ox && z >= oz && i < N && j < N) occ[j * N + i] = 1; }, free = (x, z) => { const i = (x - ox) / C | 0, j = (z - oz) / C | 0; return x >= ox && z >= oz && i < N && j < N && !occ[j * N + i]; };
+    const fill = r => { let a = 1e9, b = -1e9; for (const p of r) { a = Math.min(a, p[1]); b = Math.max(b, p[1]); } for (let j = Math.max(0, (a - oz) / C - 1 | 0); j <= Math.min(N - 1, (b - oz) / C + 1); j++) { const z = oz + (j + .5) * C, xs = []; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; if (p[1] > z !== q[1] > z) xs.push(p[0] + (z - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); } xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) for (let x = xs[i] - C; x <= xs[i + 1] + C; x += C) mark(x, z); } };
+    // buildings
+    const F = new Facades(); for (const b of d.b) { F.building(b); fill(ringOf(b[4][0])); } for (const b of this.skyBy.get(k) || []) fill(ringOf(b[4][0]));
+    if (F.k) { const m = new THREE.Mesh(F.geometry(), this.mat.fac); m.castShadow = m.receiveShadow = true; g.add(m); }
+    // roads, minor first so major markings stay on top
+    const E = (this.edgesBy.get(k) || []).slice().sort((a, b) => (b.k + b.link * .5) - (a.k + a.link * .5)), walk = new Ribbon(), flat = new Ribbon(), deck = new Ribbon(), conc = [], H = G.nh, seen = new Set();
+    const top = n => { let m = 9; for (const id of this.inc(n)) m = Math.min(m, G.e[id].k); return m; };
+    const flag = (e, n) => { if (G.sig.has(n)) return 2; if (G.deg[n] < 3 || e.k < 2) return 0; const m = top(n); let c = 0; for (const id of this.inc(n)) if (G.e[id].k === m) c++; return e.k > m || c > 2 ? 1 : 0; };
+    for (const e of E) {
+      for (let i = 0; i < e.p.length - 2; i += 2) { const x = e.p[i], z = e.p[i + 1], dx = e.p[i + 2] - x, dz = e.p[i + 3] - z, l = Math.hypot(dx, dz) || 1, m = Math.ceil(l / 2); for (let q = 0; q <= m; q++) for (let w = -e.w / 2; w <= e.w / 2 + 1; w += 2.4) mark(x + dx * q / m - dz / l * w, z + dz * q / m + dx / l * w); }
+      const y0 = H[e.a], y1 = H[e.b], up = y0 > .35 || y1 > .35, fl = flag(e, e.a) + 4 * flag(e, e.b);
+      if (!up) { if (e.k < 7 && !(e.link && e.k > 1)) walk.strip(e, e.w / 2 + (e.k < 2 ? 6 : e.k < 5 ? 2.6 : 1.7), 0, 0, fl); }
+      for (const n of [e.a, e.b]) { const id = n + (H[n] > .35 ? 'u' : ''); if (G.deg[n] < 2 || seen.has(id)) continue; seen.add(id); let r = 0; for (const i of this.inc(n)) r = Math.max(r, G.e[i].k > 6 && G.deg[n] > 2 ? 0 : G.e[i].w / 2); if (H[n] > .35) deck.disc(G.nx[n], H[n] - .02, G.nz[n], r * .98, r, e.k); else { if (e.k < 7 && e.k > 1) walk.disc(G.nx[n], 0, G.nz[n], r + 1.6, r, e.k); flat.disc(G.nx[n], 0, G.nz[n], r, r, e.k); } }
+      if (!up) { flat.strip(e, e.w / 2, 0, 0, fl); continue; }
+      deck.strip(e, e.w / 2, y0 + .01 * (8 - e.k) * .5, y1 + .01 * (8 - e.k) * .5, fl);
+      // parapets, deck edge, piers
+      const n = e.p.length / 2;
+      for (const sd of [-1, 1]) for (let i = 1; i < n; i++) {
+        const sa = e.s[i - 1], sb = e.s[i], len = sb - sa; if (len < .3) continue; const m = Math.max(1, Math.ceil(len / 12));
+        for (let q = 0; q < m; q++) {
+          const a = sa + len * q / m, b = sa + len * (q + 1) / m; if ((G.deg[e.a] > 2 && a < 34) || (G.deg[e.b] > 2 && e.L - b < 34)) continue;
+          const f = s => (s - sa) / len, X = s => e.p[i * 2 - 2] + (e.p[i * 2] - e.p[i * 2 - 2]) * f(s), Z = s => e.p[i * 2 - 1] + (e.p[i * 2 + 1] - e.p[i * 2 - 1]) * f(s), ya = y0 + (y1 - y0) * a / e.L, yb = y0 + (y1 - y0) * b / e.L; if (Math.max(ya, yb) < .5) continue;
+          const dx = (e.p[i * 2] - e.p[i * 2 - 2]) / len, dz = (e.p[i * 2 + 1] - e.p[i * 2 - 1]) / len, w = sd * (e.w / 2 + .12), low = Math.min(ya, yb) < 4.2, bot = low ? Math.min(ya, yb) : 1.3, h = .85 + bot, L = b - a + .1;
+          const bx = new THREE.BoxGeometry(L, h, .28); bx.rotateZ(Math.atan2(yb - ya, b - a)); bx.rotateY(-Math.atan2(dz, dx)); bx.translate((X(a) + X(b)) / 2 - dz * w, (ya + yb) / 2 + .85 - h / 2, (Z(a) + Z(b)) / 2 + dx * w); conc.push(paint(bx, 0xc7c1b4));
+        }
+      }
+      for (let s = 12; s < e.L - 5; s += 32) { const p = G.at(e.id, s); if (p.y > 4.2) { const l = Math.min(e.w * .7, 9); const c = new THREE.BoxGeometry(1.3, p.y - 1.2, l).rotateY(-p.a).translate(p.x, (p.y - 1.2) / 2, p.z); conc.push(paint(c, 0xb9b3a6)); } }
+      if (Math.max(y0, y1) > 4.2) for (let i = 1; i < n; i++) { const a = G.at(e.id, e.s[i - 1] + .01), b = G.at(e.id, e.s[i] - .01), l = e.s[i] - e.s[i - 1]; if (l < .5) continue; const c = new THREE.BoxGeometry(l + .2, 1.1, e.w * .8).rotateZ(Math.atan2(b.y - a.y, l)).rotateY(-b.a).translate((a.x + b.x) / 2, (a.y + b.y) / 2 - .75, (a.z + b.z) / 2); conc.push(paint(c, 0xa9a398)); }
+    }
+    for (const [r, m, ro] of [[walk, this.mat.walk, -7], [flat, this.mat.road, -6], [deck, this.mat.deck, 0]]) { const o = r.mesh(m, ro); if (o) { if (r === deck) o.castShadow = true; g.add(o); } }
+    if (conc.length) { const m = new THREE.Mesh(merge(conc), this.mat.conc); m.castShadow = m.receiveShadow = true; g.add(m); }
+    // zebra crossings
+    const cr = this.crossBy.get(k); if (cr) {
+      const p = [], u = [], x = [], nn = []; cr.forEach((c, i) => { const [cx, cz, a, w] = [c[0] / 10, c[1] / 10, c[2] / 100, c[3] / 20 - .4], ca = Math.cos(a), sa = Math.sin(a); for (const [s, t] of [[-1.7, -w], [1.7, -w], [1.7, w], [-1.7, w]]) { p.push(cx + ca * s - sa * t, 0, cz + sa * s + ca * t); u.push(t / 1.1, s); nn.push(0, 1, 0); } const b = i * 4; x.push(b, b + 2, b + 1, b, b + 3, b + 2); });
+      const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); q.setAttribute('aUv', new THREE.Float32BufferAttribute(u, 2)); q.setIndex(x); const m = new THREE.Mesh(q, this.mat.zebra); m.receiveShadow = true; m.renderOrder = -5; g.add(m);
+    }
+    // planting and lighting
+    const palms = [], trees = [], lamps = [], sig = []; let h = ti * 31 + tj * 17;
+    for (let i = 0; i < d.t.length; i += 2) { const x = d.t[i] / 10, z = d.t[i + 1] / 10; if (free(x, z)) (hash(++h) < .6 ? palms : trees).push([x, z, 0, hash(h + .3) * 6.28, .8 + hash(h + .7) * .4]); }
+    for (const e of E) {
+      if (e.k > 6 || e.tun || (e.link && e.k > 1)) continue; const up = H[e.a] > .35 || H[e.b] > .35;
+      const put = (l, s, o, a, f, sc = 1) => { const p = G.at(e.id, s), x = p.x - Math.sin(p.a) * o, z = p.z + Math.cos(p.a) * o; if (up ? l !== lamps : !free(x, z)) return; l.push([x, z, p.y, a === null ? hash(++h) * 6.28 : -p.a + a, sc]); };
+      if (e.k < 6 || e.id % 2) for (let s = 17; s < e.L; s += 35) { put(lamps, s, e.w / 2 + 1.1, 0); if (!e.one && e.k < 5) put(lamps, s, -e.w / 2 - 1.1, Math.PI); }
+      if (e.k < 5 && !up) for (let s = 6; s < e.L; s += e.k < 2 ? 15 : 11) for (const sd of [1, -1]) { const r = hash(++h); if (r < .72) put(r < .5 ? palms : trees, s + r * 2, sd * (e.w / 2 + (e.k < 2 ? 4 : 3.3)), null, 0, .8 + hash(h + .5) * .35); }
+      if (e.k >= 5 && !up) for (let s = 9; s < e.L; s += 16) { const r = hash(++h); if (r < .4) put(r < .2 ? palms : trees, s, (r * 10 & 1 ? 1 : -1) * (e.w / 2 + 2.7), null, 0, .6 + r); }
+      if (e.k < 6) for (const [n, s, sd] of [[e.b, e.L - 8, 1], [e.a, 8, -1]]) if (G.sig.has(n) && e.L > 14 && (sd > 0 || !e.one)) { const p = G.at(e.id, s), o = sd * (e.w / 2 + .7); sig.push([p.x - Math.sin(p.a) * o, p.z + Math.cos(p.a) * o, p.y, -p.a + (sd < 0 ? Math.PI : 0), 1]); }
+    }
+    const inst = (l, geo, mat, shadow = true) => { if (!l.length) return; const m = new THREE.InstancedMesh(geo, mat, l.length), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(); l.forEach((p, i) => m.setMatrixAt(i, M4.compose(v.set(p[0], p[2], p[1]), q.setFromAxisAngle(Y, p[3]), s.setScalar(p[4])))); m.computeBoundingSphere(); m.castShadow = shadow; m.receiveShadow = true; det.add(m); };
+    // split into quarters so culling works at street level
+    const quarter = l => { const o = Array.from({ length: 9 }, () => []); for (const p of l) o[Math.min(2, Math.max(0, (p[0] - ox) / T * 3 | 0)) + 3 * Math.min(2, Math.max(0, (p[1] - oz) / T * 3 | 0))].push(p); return o; };
+    for (const q of quarter(palms)) for (const [ge, m] of this.veg.palm) inst(q, ge, m);
+    for (const q of quarter(trees)) for (const [ge, m] of this.veg.tree) inst(q, ge, m);
+    for (const q of quarter(lamps)) inst(q, this.lampG, this.mat.prop, false); inst(sig, this.sigG, this.mat.prop);
+    this.scene.add(g); return { g, det };
+  }
+  inc(n) { if (!this._inc) { this._inc = Array.from({ length: this.G.n }, () => []); for (const e of this.G.e) { this._inc[e.a].push(e.id); this._inc[e.b].push(e.id); } } return this._inc[n]; }
+}
