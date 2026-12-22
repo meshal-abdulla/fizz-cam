@@ -40,7 +40,7 @@ const TOD = {
   night: { el: 38, az: 150, sun: 0x9db6e6, si: .32, zen: 0x05080f, hor: 0x1d2130, amb: 1.9, exp: 1.1, night: 1, glow: .25, cl: .22, bloom: .42 },
 };
 
-const WAFI = { x: 5915, z: -7553 };   // roundabout between Wafi Mall and The Obelisk
+const WAFI = { x: 6056, z: -7406 };   // courtyard of Wafi Mall, in front of the pharaohs
 class App {
   constructor(gl, data, G) {
     Object.assign(this, { gl, data, G, mode: 'reality', simSpeed: 1, playing: true, ego: { x: 0, y: 0, z: 0, a: 0, v: 0, s: 0 }, route: null, orbit: { yaw: 0, pitch: 0, dist: 1, t: 0 }, map: { x: 0, z: 0, d: 1300, yaw: 0, pitch: 52, follow: true, north: false }, heading: 0 });

@@ -4,6 +4,7 @@ import * as M from './materials.js';
 import { Facades, ringOf, triangulate, merge, paint, boxAt, strut } from './geom.js';
 import { vegetation, lampGeometry, signalGeometry, trainCarGeometry, airlinerGeometry } from './props.js';
 import { buildLandmarks } from './landmarks.js';
+import { buildWafi } from './wafi.js';
 
 const hash = n => { n = Math.sin(n * 127.1) * 43758.5453; return n - Math.floor(n); };
 
@@ -73,7 +74,7 @@ export class World {
     // the skyline is always loaded, in 3 km blocks so off-screen towers are culled
     const bl = new Map(); for (const b of this.D.sky) { const r = ringOf(b[4][0])[0], k = Math.floor(r[0] / 3000) + '_' + Math.floor(r[1] / 3000); if (!bl.has(k)) bl.set(k, new Facades()); bl.get(k).building(b); }
     for (const f of bl.values()) { const m = new THREE.Mesh(f.geometry(), this.mat.fac); m.castShadow = m.receiveShadow = true; s.add(m); }
-    this.landmarks = buildLandmarks(this.city, this.mat.fac); s.add(this.landmarks);
+    this.landmarks = buildLandmarks(this.city, this.mat.fac); s.add(this.landmarks, buildWafi(this.city, this.veg, this.G));
     this.metro();
     const gates = this.D.land.gates, pl = new THREE.InstancedMesh(airlinerGeometry(), this.mat.prop, gates.length), M4 = new THREE.Matrix4(); gates.forEach((g, i) => pl.setMatrixAt(i, M4.makeRotationY(-g[2]).setPosition(g[0], 0, g[1]))); pl.castShadow = pl.receiveShadow = true; pl.computeBoundingSphere(); s.add(pl);
   }

@@ -127,10 +127,10 @@ export function vehicle(kind, { paintC = 0xffffff, roof = null, hi = false } = {
   for (const wb of S.wb) for (const sd of [-1, 1]) {
     const x = wb * hl, z = sd * (S.W / 2 - .1), cyl = (r, w, o, hex, n = 20) => paint(new THREE.CylinderGeometry(r, r, w, n).rotateX(Math.PI / 2).translate(x, S.r, z + sd * o), hex);
     parts.push(cyl(S.r + .055, .16, .0, 0x08090a), cyl(S.r, .2, .015, 0x141517));
-    if (hi) { parts.push(cyl(S.r * .74, .02, .118, 0x2a2d31, 28)); for (let k = 0; k < 10; k++) parts.push(paint(new THREE.BoxGeometry(.045, S.r * .68, .02).translate(0, S.r * .36, 0).rotateZ(k * Math.PI / 5).translate(x, S.r, z + sd * .132), 0x9aa0a6)); }
+    if (hi) { parts.push(cyl(S.r * .74, .02, .118, 0x2a2d31, 28)); for (let k = 0; k < (bx ? 20 : 10); k++) parts.push(paint(new THREE.BoxGeometry(bx ? .024 : .045, S.r * .68, .02).translate(0, S.r * .36, 0).rotateZ(bx ? Math.floor(k / 2) * Math.PI / 5 + (k & 1 ? .13 : -.13) : k * Math.PI / 5).translate(x, S.r, z + sd * .132), 0x9aa0a6)); }
     else parts.push(cyl(S.r * .66, .02, .115, 0x7d8388, 10));
   }
-  if (bx) lxDetails(parts, S, hl, paintC); else for (const sd of [-1, 1]) parts.push(boxAt(.16, .11, .2, .26 * hl, S.belt[3][1] + .06, sd * (S.W / 2 + .05), hi ? 0x16181a : paintC));
+  if (bx) lxDetails(parts, S, hl, paintC, P); else for (const sd of [-1, 1]) parts.push(boxAt(.16, .11, .2, .26 * hl, S.belt[3][1] + .06, sd * (S.W / 2 + .05), hi ? 0x16181a : paintC));
   if (hi && !bx) {
     parts.push(boxAt(.02, .035, S.W * .74, -hl * .972, .93, 0, 0xb01012, 0xff1a10), boxAt(.02, .12, .5, -hl * .985, .62, 0, 0xe8e8e4),
       boxAt(.05, .1, S.W * .72, -hl * .955, .3, 0, 0x0c0d0e));
@@ -139,20 +139,24 @@ export function vehicle(kind, { paintC = 0xffffff, roof = null, hi = false } = {
   return merge(parts);
 }
 // Lexus LX 600 (2025): spindle grille, L-shaped lamps, full-width rear light bar, roof rails, side steps
-function lxDetails(p, S, hl, grey) {
+function lxDetails(p, S, hl, grey, P) {
+  const at = (t, j, sd) => { const q = P[Math.round((t + 1) / 2 * (P.length - 1))][j]; return [q[0], q[1], sd * (q[2] + .008)]; };
   const flat = (pts, d, x, hex, glow) => { const s = new THREE.Shape(pts.map(q => new THREE.Vector2(...q))); return paint(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).rotateY(Math.PI / 2).translate(x, 0, 0), hex, glow); };
-  const half = y => y > .78 ? .37 + (y - .78) * .5 : .37 + (.78 - y) * .72, ol = o => [[-half(.36) - o, .36 - o], [half(.36) + o, .36 - o], [half(.78) + o, .78], [half(1.02) + o, 1.02 + o], [-half(1.02) - o, 1.02 + o], [-half(.78) - o, .78]];
+  const half = y => y > .78 ? .37 + (y - .78) * .5 : .37 + (.78 - y) * .72, ol = o => [[-half(.42) - o, .42 - o], [half(.42) + o, .42 - o], [half(.78) + o, .78], [half(1.02) + o, 1.02 + o], [-half(1.02) - o, 1.02 + o], [-half(.78) - o, .78]];
   p.push(flat(ol(.022), .1, hl - .09, 0xaeb3b7), flat(ol(0), .1, hl - .08, 0x08090a));
-  for (let i = 0; i < 9; i++) { const y = .42 + i * .07; p.push(boxAt(.02, .022, half(y) * 2 - .04, hl + .028, y, 0, 0x9ea4a9)); }
+  for (let i = 0; i < 9; i++) { const y = .465 + i * .065; p.push(boxAt(.035, .036, half(y) * 2 + .02, hl + .03, y, 0, 0xb9bfc3)); }
+  p.push(boxAt(.26, .27, 1.74, hl - .16, .46, 0, grey), boxAt(.3, .07, 1.66, hl - .12, .34, 0, 0x17191b), boxAt(.03, .035, 1.2, hl + .035, .365, 0, 0x9ba0a4));
   p.push(paint(new THREE.TorusGeometry(.075, .011, 6, 24).scale(1.25, .9, 1).rotateY(Math.PI / 2).translate(hl + .045, .8, 0), 0xd5dadd), boxAt(.02, .07, .012, hl + .045, .8, .02, 0xd5dadd), boxAt(.02, .012, .06, hl + .045, .77, -.01, 0xd5dadd));
   p.push(boxAt(.02, .19, .64, -hl - .004, .74, 0, 0x2b2e32), boxAt(.03, .02, .66, -hl - .012, .845, 0, 0xb4b9bd),
     boxAt(.03, .125, 1.8, -hl - .006, 1.0, 0, 0x2a0507, 0x1a0202), boxAt(.024, .05, 1.8, -hl - .02, 1.012, 0, 0xff1a14, 0xe00300),
-    boxAt(.09, .15, 1.7, -hl + .0, .47, 0, 0x121416), boxAt(.02, .018, 1.46, -hl - .05, .545, 0, 0xb4b9bd),
+    boxAt(.12, .13, 1.76, -hl + .01, .54, 0, grey), boxAt(.16, .12, 1.7, -hl + .04, .42, 0, 0x121416), flat([[-.66, .37], [.66, .37], [.52, .485], [-.52, .485]], .03, -hl - .07, 0xa4a9ad),
     boxAt(.34, .035, 1.36, -hl * .855, 1.82, 0, grey), boxAt(.012, .012, .5, -hl * .985, 1.27, .18, 0x0b0c0d));
   for (const sd of [-1, 1]) {
-    p.push(boxAt(.1, .1, .36, hl - .06, .93, sd * .7, 0x1a1e22), boxAt(.02, .07, .3, hl - .005, .935, sd * .7, 0xe9f1f6, 0xfff2dc), boxAt(.022, .018, .34, hl - .0, .885, sd * .7, 0xffffff, 0xffffff), boxAt(.022, .13, .02, hl - .03, .83, sd * .86, 0xffffff, 0xffffff), boxAt(.06, .2, .2, hl - .06, .5, sd * .76, 0x121416));
+    const M = pts => pts.map(([z, y]) => [-sd * z, y]);
+    p.push(flat(M([[.5, .9], [.88, .915], [.885, 1.025], [.56, .985]]), .06, hl - .045, 0x2b3238), ...[.6, .69, .78].map(z => boxAt(.02, .045, .06, hl + .014, .955 + (z - .6) * .1, sd * z, 0xcfd8de, 0x6a6458)), flat(M([[.5, .895], [.87, .905], [.87, .92], [.5, .912]]), .066, hl - .045, 0xf2f6f8, 0xffffff),
+      strut(at(.17, 7, sd), at(-.56, 7, sd), .011, 0xc3c8cb, null, 5), strut(at(-.56, 7, sd), at(-.6, 6, sd), .013, 0xc3c8cb, null, 5), strut(at(-.6, 6, sd), at(-.645, 5, sd), .013, 0xc3c8cb, null, 5), ...[-.07, -.44].flatMap(t => [strut(at(t, 5, sd), at(t, 6, sd), .012, 0x2f3439, null, 5), strut(at(t, 6, sd), at(t, 7, sd), .012, 0x2f3439, null, 5)]), boxAt(.08, .3, .22, hl - .08, .56, sd * .78, 0x0e1012), boxAt(.03, .05, .15, hl - .03, .46, sd * .78, 0xf4f7fa, 0xffe9c8));
     p.push(boxAt(.34, .125, .03, 0, 0, 0, 0x2a0507, 0x1a0202).rotateY(-.2 * sd).translate(-hl + .155, 1.0, sd * .925), boxAt(.34, .05, .03, 0, 0, 0, 0xff1a14, 0xe00300).rotateY(-.2 * sd).translate(-hl + .155, 1.012, sd * .933),
-      boxAt(.024, .13, .045, -hl - .02, .93, sd * .87, 0xff1a14, 0xe00300), boxAt(.024, .035, .2, -hl - .02, .885, sd * .79, 0xff1a14, 0xe00300), boxAt(.02, .04, .24, -hl - .05, .47, sd * .7, 0x7a0d10, 0x400606));
+      paint(new THREE.ExtrudeGeometry(new THREE.Shape([[.42, .985], [.9, .9], [.9, 1.06], [.42, 1.06]].map(q => new THREE.Vector2(...q))), { depth: .03, bevelEnabled: false }).rotateY(Math.PI / 2).scale(1, 1, -sd).translate(-hl - .03, 0, 0), 0x4a0709, 0x3a0202), boxAt(.024, .13, .045, -hl - .02, .93, sd * .87, 0xff1a14, 0xe00300), boxAt(.024, .035, .2, -hl - .02, .885, sd * .79, 0xff1a14, 0xe00300), boxAt(.02, .04, .24, -hl - .055, .55, sd * .72, 0x7a0d10, 0x400606));
     p.push(boxAt(2.05, .045, .05, -hl * .32, 1.93, sd * .72, 0xb4b9bd)); for (const x of [-1.8, -.82, .18]) p.push(boxAt(.12, .07, .05, x, 1.885, sd * .72, 0x888d91));
     p.push(boxAt(1.9, .055, .2, -.05, .37, sd * .98, 0x15171a), boxAt(2.96, .02, .012, -.52, 1.165, sd * .935, 0xc3c8cb));
     for (const x of [.98, -.18, -1.1]) p.push(boxAt(.012, .66, .006, x, .8, sd * .997, 0x2c2f32)); for (const x of [-.0, -.95]) p.push(boxAt(.22, .032, .03, x, 1.02, sd * 1.0, 0xc3c8cb));
@@ -161,7 +165,7 @@ function lxDetails(p, S, hl, grey) {
   }
 }
 export function lexusLX() {
-  const m = new THREE.Mesh(vehicle('lx', { paintC: 0x74797e, roof: 0x74797e, hi: true }), propMaterial({ roughness: .3, metalness: .5, envMapIntensity: 1.25, name: 'lexus' })); m.castShadow = m.receiveShadow = true;
+  const m = new THREE.Mesh(vehicle('lx', { paintC: 0x666b70, roof: 0x666b70, hi: true }), propMaterial({ roughness: .3, metalness: .5, envMapIntensity: 1.25, name: 'lexus' })); m.castShadow = m.receiveShadow = true;
   const label = (w, h, x, y, z, draw) => { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); draw(c.getContext('2d'), c.width, c.height); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateY(-Math.PI / 2).translate(x, y, z), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .4, polygonOffset: true, polygonOffsetFactor: -2 })); m.add(q); };
   const text = (s, sp) => (g, w, h) => { g.fillStyle = '#e4e8ea'; g.font = `600 ${h * .9}px Arial,sans-serif`; g.textBaseline = 'middle'; [...s].forEach((ch, i) => { g.textAlign = 'center'; g.fillText(ch, w * (i + .5) / s.length * sp + w * (1 - sp) / 2, h * .55); }); };
   label(.72, .075, -2.572, .905, 0, text('LEXUS', 1)); label(.26, .05, -2.572, .8, .6, text('LX600', 1));

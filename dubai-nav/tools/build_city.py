@@ -404,7 +404,19 @@ def bclass(x,H,a,i):
   if H>120: return [2,1,3,2,1][r%5]
   if H>32: return [1,1,2,1,3][r%5]
   return 1 if r<65 else 3
+cur=-1; under=C.defaultdict(list)   # building -> streets that run beneath it
+_e,_b=STRtree(geo).query([l if not e['tun'] and e['lv']<=0 else None for l,e in zip(lines,edges)],'intersects')
+for i,j in zip(_b.tolist(),_e.tolist()):
+  e=edges[j]
+  if not e['tun'] and e['lv']<=0 and max(h[e['a']],h[e['b']])<4 and lines[j].intersection(geo[i]).length>3: under[i].append(j)
+print('buildings over a street',len(under))
 def emit(g,h0,h1,st,seed,tall,col=0):
+  if h0==0 and cur in under:
+    lane=shapely.unary_union([lines[j].buffer(edges[j]['w']/2+1.3,cap_style='square') for j in under[cur]])
+    if h1>7.5: emit1(g,6.2,h1,st,seed,tall,col); h1=6.2
+    g=g.difference(lane)
+  emit1(g,h0,h1,st,seed,tall,col)
+def emit1(g,h0,h1,st,seed,tall,col=0):
   for p in polys(g):
     p=p.simplify(.35 if p.area<2000 else .6)
     if p.area<8 or p.is_empty: continue
@@ -419,6 +431,7 @@ def color(x):
   c=x.get('facade_color')
   return int(c[1:],16) if c and re.match('^#[0-9a-fA-F]{6}$',c) else 0
 labels=[]
+WAFI={'d1d8462c-4b08-48e8-98ff-583b15235431':14,'1f0e2c3a-b09a-4667-b304-0a9df8edce70':12,'4e8809f8-9594-4a80-a25a-e891d3e12394':0,'85a327ae-8173-4756-8161-30fe68dd8250':0,'e8990747-c03a-43dd-9fa6-c936436a8546':0,'bfc1a2db-57db-4b76-b0fa-95125dd9115b':0,'e6e1d150-d42c-4565-ae74-a2911cacd281':14}
 for i,x in enumerate(B):
   if x['is_underground'] or not(X0<cen[i][0]<X1 and Z0<cen[i][1]<Z1): continue
   n=name(x['names']); ln=n.lower()
@@ -427,8 +440,15 @@ for i,x in enumerate(B):
     g=geo[i]; r=g.minimum_rotated_rectangle; c=np.asarray(r.exterior.coords); e=[c[1]-c[0],c[2]-c[1]]; e.sort(key=lambda v:-np.hypot(*v))
     V=np.asarray(g.exterior.coords)-cen[i]; far=V[np.argmax(np.hypot(V[:,0],V[:,1]))]
     cust[ln]=dict(f=round(math.atan2(far[1],far[0]),4),ring=np.round(V,1).ravel().tolist(),x=round(float(cen[i][0]),1),z=round(float(cen[i][1]),1),a=round(math.atan2(e[0][1],e[0][0]),4),l=round(float(np.hypot(*e[0])),1),w=round(float(np.hypot(*e[1])),1)); continue
+  cur=i
+  # Wafi is modelled by hand in js/wafi.js: keep the mall and podium as plain stone blocks, drop what the model replaces
+  if x['id'] in WAFI:
+    if WAFI[x['id']]==14 and area[i]>9999: geo[i]=geo[i].difference(shapely.box(6131,-7256,6175,-7203)); cust['wafi']=[np.round([v for p in r.coords for v in p],1).tolist() for r in [geo[i].exterior,*geo[i].interiors]]   # the Raffles porch is modelled
+    if WAFI[x['id']]: emit(geo[i],0,WAFI[x['id']],5,1,False,0xd8c6a6)
+    continue
   H=hk(x)
   if not H: H=guess(i);est+=1
+  if shapely.box(5925,-7480,6080,-7340).contains(geo[i]): emit(geo[i],0,min(H,6),5,1,False,0xd8c6a6); continue   # pavilions in the mall's courtyard
   if n=='Emirates Towers': pass
   seed=hsh(x['id'])%1000; st=bclass(x,H,area[i],i); tall=H>=55
   ps=[p for p in PT[x['id']] if not p['is_underground']] if x['has_parts'] else []

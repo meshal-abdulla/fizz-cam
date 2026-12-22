@@ -52,6 +52,10 @@ export class Facades {
       for (const p of R.flat()) this.vert(p[0], y1, p[1], 0, 1, 0, 0, 0, st, sd, H, -1, c);
       for (const q of f) this.x.push(k + q);
     }
+    if (y0 > 5 && y0 < 8) {                          // soffit over a street passage
+      const f = triangulate(rings), k = this.k, d = tmp.set(0x8f8878); for (const p of rings.flat()) this.vert(p[0], y0, p[1], 0, -1, 0, 0, 0, st, sd, 1, -1, d);
+      for (let i = 0; i < f.length; i += 3) this.x.push(k + f[i], k + f[i + 2], k + f[i + 1]);
+    }
   }
   building(b) {
     const [h0, h1, st, sd, rs, hex] = b, y0 = h0 / 10, y1 = h1 / 10, H = y1 - y0, rings = rs.map(ringOf);
