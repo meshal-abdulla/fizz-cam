@@ -24,7 +24,8 @@ export class Traffic {
       .map(([n, g, p, L, W]) => { const m = new THREE.InstancedMesh(g, mat, max); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); return { n, m, p, L, W }; });
     this.shade = contactShadows(max); scene.add(this.shade); this.ego = { x: 0, z: 0, y: 0, h: 0, v: 0, ...EGO };
   }
-  setEgo(e) { Object.assign(this.ego, { x: e.x, z: e.z, y: e.y, h: e.a, v: e.v }); return this.ego; }
+  resize(L, W) { this.size = { L, W }; }
+  setEgo(e) { if (this.size) { const o = { x: e.x, z: e.z, y: e.y, h: e.a, ...this.size }; if (!this.a.some(a => touch(a, o, .1))) { Object.assign(EGO, this.size); Object.assign(this.ego, this.size); this.size = null; } } Object.assign(this.ego, { x: e.x, z: e.z, y: e.y, h: e.a, v: e.v }); return this.ego; }
   // make room when the car is placed somewhere new
   clear(e) { const o = this.setEgo(e); this.a = this.a.filter(a => !touch(a, o, 2)); }
   hits(x, z, h, y) { const o = { x, z, h, y, ...EGO }, c = this.ego; return this.a.some(a => touch(a, o) && !(touch(a, c) && Math.hypot(a.x - x, a.z - z) >= Math.hypot(a.x - c.x, a.z - c.z))); }

@@ -1,6 +1,7 @@
 // Interface: turn card, trip bar, search, view switcher, labels, voice.
 import * as THREE from 'three';
 import { clean } from './nav.js';
+import { CARS } from './cars.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const km = m => m < 950 ? Math.max(0, m < 100 ? Math.round(m / 10) * 10 : Math.round(m / 50) * 50) + ' m' : (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
@@ -37,12 +38,17 @@ export class UI {
     const root = document.documentElement; try { this.off = new Set(JSON.parse(localStorage.getItem('dxb-hide') || '[]').filter(k => document.querySelector(`[data-s="${k}"]`))); } catch { this.off = new Set(); }
     const sync = () => { root.dataset.hide = [...this.off].join(' '); for (const b of document.querySelectorAll('[data-s]')) b.setAttribute('aria-checked', !this.off.has(b.dataset.s)); try { localStorage.setItem('dxb-hide', JSON.stringify([...this.off])); } catch { } }; sync();
     for (const b of document.querySelectorAll('[data-s]')) b.addEventListener('click', () => { const k = b.dataset.s; this.off.has(k) ? this.off.delete(k) : this.off.add(k); sync(); });
+    // choose your car
+    for (const c of CARS) { const b = document.createElement('button'); b.dataset.car = c.id; b.innerHTML = `<b style="background:${c.dot}"></b><span>${c.name}<small>${c.note}</small></span>`; b.addEventListener('click', () => { b.classList.add('busy'); setTimeout(() => { app.setCar(c.id); b.classList.remove('busy'); mark(); this.garage(false); }, 20); }); $('cars').append(b); }
+    const mark = () => { for (const b of $('cars').children) b.setAttribute('aria-pressed', b.dataset.car === app.carId); }; mark();
+    on('garage', () => this.garage($('cars').hidden));
     on('eye', () => this.menu($('show').hidden)); on('clear', () => this.clear(true));
     this.onMode('reality');
   }
-  menu(open) { $('show').hidden = !open; $('eye').setAttribute('aria-expanded', open); if (open) $('clear').focus({ preventScroll: true }); }
+  garage(open) { if (open) this.menu(false); $('cars').hidden = !open; $('garage').setAttribute('aria-expanded', open); if (open) $('cars').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); }
+  menu(open) { if (open) this.garage(false); $('show').hidden = !open; $('eye').setAttribute('aria-expanded', open); if (open) $('clear').focus({ preventScroll: true }); }
   clear(on) { // everything off: only the view stays
-    if (on === !!this.cleared) return; this.cleared = on; this.menu(false); if (on) { $('offer').hidden = true; if (this.app.mode === 'calm') this.app.setMode('reality'); document.documentElement.dataset.clear = ''; this.toast('Tap the view to bring everything back'); } else { delete document.documentElement.dataset.clear; $('toast').hidden = true; $('eye').focus({ preventScroll: true }); }
+    if (on === !!this.cleared) return; this.cleared = on; this.menu(false); this.garage(false); if (on) { $('offer').hidden = true; if (this.app.mode === 'calm') this.app.setMode('reality'); document.documentElement.dataset.clear = ''; this.toast('Tap the view to bring everything back'); } else { delete document.documentElement.dataset.clear; $('toast').hidden = true; $('eye').focus({ preventScroll: true }); }
   }
   press(sel, b) { for (const x of document.querySelectorAll(sel)) x.setAttribute('aria-pressed', x === b); }
   go(p) { if (!p) return; if (this.app.setDest(p)) { this.recent = [{ name: p.name, cat: p.cat, x: p.x, z: p.z }, ...this.recent.filter(r => r.name !== p.name)].slice(0, 5); try { localStorage.setItem('dxb-recent', JSON.stringify(this.recent)); } catch { } } }

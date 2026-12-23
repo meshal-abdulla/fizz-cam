@@ -9,7 +9,8 @@ import { World } from './world.js';
 import { Graph } from './nav.js';
 import { Traffic } from './traffic.js';
 import { Signals } from './signals.js';
-import { lexusLX, contactShadows } from './props.js';
+import { contactShadows } from './props.js';
+import { CARS } from './cars.js';
 import { UI } from './ui.js';
 
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), D2R = Math.PI / 180;
@@ -52,7 +53,8 @@ class App {
     this.pm = new THREE.PMREMGenerator(gl); this.envScene();
     G.signals = new Signals(G); this.world = new World(s, data, G, opt); s.add(G.signals.m);
     this.traffic = new Traffic(s, G, opt.traffic);
-    this.car = lexusLX(); s.add(this.car); this.carShade = contactShadows(1); this.carShade.count = 1; this.carShade.setMatrixAt(0, new THREE.Matrix4().makeScale(5.9, 1, 2.75).setPosition(0, .025, 0)); this.car.add(this.carShade);
+    this.car = new THREE.Group(); s.add(this.car); this.carShade = contactShadows(1); this.carShade.count = 1; this.car.add(this.carShade);
+    let kept = null; try { kept = localStorage.getItem('dxb-car'); } catch { } this.setCar(kept);
     const hl = this.head = new THREE.SpotLight(0xfff1dc, 0, 95, .42, .7, 1.1); hl.position.set(2.7, .93, 0); hl.target.position.set(30, -1.2, 0); this.car.add(hl, hl.target);
     this.routeM = routeMaterial(); this.ribbon = null;
     this.pin = this.makePin(); s.add(this.pin);
@@ -64,6 +66,11 @@ class App {
     this.setDest({ ...this.ll(55.3595, 25.245), name: 'DXB Airport, Terminal 3', cat: 'Airport' }, { from: WAFI, heading: null }); this.ego.v = 1;
     prog('Streaming nearby streets', .95); this.last = performance.now(); this.fT = 0; this.fN = 0; this.booting = true;
     this.frame = this.frame.bind(this); requestAnimationFrame(this.frame);
+  }
+  // swap the model; traffic keeps its distance from the new size as soon as there is room for it
+  setCar(id) {
+    const c = CARS.find(k => k.id === id) || CARS[0]; if (this.carId === c.id) return c; const old = this.carModel; this.carModel = c.build(); this.car.add(this.carModel); if (old) { this.car.remove(old); old.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.emissiveMap?.dispose(); o.material.dispose(); } }); }
+    this.carId = c.id; this.carShade.setMatrixAt(0, new THREE.Matrix4().makeScale(c.L + .78, 1, c.W + .55).setPosition(0, .025, 0)); this.carShade.instanceMatrix.needsUpdate = true; this.traffic.resize(c.L, c.W); try { localStorage.setItem('dxb-car', c.id); } catch { } return c;
   }
   ll(lon, lat) { const c = this.data.city; return { x: (lon - c.origin[0]) * c.k[0], z: -(lat - c.origin[1]) * c.k[1] }; }
   size() { const r = $('stage').getBoundingClientRect(), w = Math.max(2, r.width), h = Math.max(2, r.height); if (w === this.w && h === this.h && this.dpr === opt.dpr) return; this.w = w; this.h = h; this.dpr = opt.dpr; this.gl.setPixelRatio(opt.dpr); this.gl.setSize(w, h, false); this.comp.setPixelRatio(opt.dpr); this.comp.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
@@ -123,10 +130,10 @@ class App {
       if (this.mode === 'map') { if (p[2] === 2 || e.shiftKey) { M.yaw += dx * .006; M.pitch = clamp(M.pitch + dy * .25, 18, 88); M.free = true; } else pan(dx, dy); }
       else { O.yaw += dx * .006; O.pitch = clamp(O.pitch + dy * .004, -.16, 1.2); O.t = performance.now(); O.hold = true; }
     });
-    const up = e => { const p = pt.get(e.pointerId); pt.delete(e.pointerId); pd = 0; this.orbit.hold = false; this.orbit.t = performance.now(); if (p && moved < 7 && e.type === 'pointerup' && p[2] === 0) { if (this.ui.cleared) this.ui.clear(false); else if (!$('show').hidden) this.ui.menu(false); else if (this.mode === 'map') this.tap(e); } };
+    const up = e => { const p = pt.get(e.pointerId); pt.delete(e.pointerId); pd = 0; this.orbit.hold = false; this.orbit.t = performance.now(); if (p && moved < 7 && e.type === 'pointerup' && p[2] === 0) { if (this.ui.cleared) this.ui.clear(false); else if (!$('show').hidden) this.ui.menu(false); else if (!$('cars').hidden) this.ui.garage(false); else if (this.mode === 'map') this.tap(e); } };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('wheel', e => { e.preventDefault(); const k = Math.exp(e.deltaY * .0012); if (this.mode === 'map') M.d = clamp(M.d * k, 140, 34000); else { this.orbit.dist = clamp(this.orbit.dist * k, .55, 6); } }, { passive: false });
-    addEventListener('keydown', e => { if (e.target.matches('input')) return; const k = e.key; if (k === 'h' || k === 'H') { this.ui.clear(!this.ui.cleared); return; } if (k === 'Escape') { if (this.ui.cleared) this.ui.clear(false); else if (!$('show').hidden) { this.ui.menu(false); $('eye').focus(); } return; } if (this.ui.cleared && (k === '/' || k === '3')) this.ui.clear(false); if (k === ' ') { if (e.target.matches('button')) return; e.preventDefault(); this.ui.play(); } else if (k === '1' || k === '2' || k === '3') this.setMode(['reality', 'map', 'calm'][k - 1]); else if (k === '/') { e.preventDefault(); this.ui.openSearch(); } else if (this.mode === 'map' && k.startsWith('Arrow')) { pan(k === 'ArrowLeft' ? 60 : k === 'ArrowRight' ? -60 : 0, k === 'ArrowUp' ? 60 : k === 'ArrowDown' ? -60 : 0); } else if (k === '+' || k === '=') M.d = clamp(M.d * .8, 140, 34000); else if (k === '-') M.d = clamp(M.d * 1.25, 140, 34000); });
+    addEventListener('keydown', e => { if (e.target.matches('input')) return; const k = e.key; if (k === 'h' || k === 'H') { this.ui.clear(!this.ui.cleared); return; } if (k === 'Escape') { if (this.ui.cleared) this.ui.clear(false); else if (!$('show').hidden) { this.ui.menu(false); $('eye').focus(); } else if (!$('cars').hidden) { this.ui.garage(false); $('garage').focus(); } return; } if (this.ui.cleared && (k === '/' || k === '3')) this.ui.clear(false); if (k === ' ') { if (e.target.matches('button')) return; e.preventDefault(); this.ui.play(); } else if (k === '1' || k === '2' || k === '3') this.setMode(['reality', 'map', 'calm'][k - 1]); else if (k === '/') { e.preventDefault(); this.ui.openSearch(); } else if (this.mode === 'map' && k.startsWith('Arrow')) { pan(k === 'ArrowLeft' ? 60 : k === 'ArrowRight' ? -60 : 0, k === 'ArrowUp' ? 60 : k === 'ArrowDown' ? -60 : 0); } else if (k === '+' || k === '=') M.d = clamp(M.d * .8, 140, 34000); else if (k === '-') M.d = clamp(M.d * 1.25, 140, 34000); });
   }
   tap(e) {
     const r = $('view').getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), this.cam);

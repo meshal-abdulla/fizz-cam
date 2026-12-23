@@ -8,7 +8,7 @@ A lifelike 3D driving map of Dubai that runs in the browser, inspired by the Rea
 - **Airport**: Concourses A, B and C, the gate bridges and the control tower, modelled in `js/airport.js`. The camera glances at them in passing (can be switched off). The trip likewise opens on the pyramid entrance and its statues.
 - **Along the way**: the Pharaohs' Club car park and the mall car park facing it under the Pyramids building at Wafi, the gold-painted road round the obelisk, shaded parking after the tennis courts (`js/parking.js`), the Mövenpick Grand Al Bustan and the Emirates Group headquarters (`js/garhoud.js`), raised pavements on both sides of every street (`js/kerbs.js`).
 - **Clear view**: the eye button hides any item on its own, or everything at once. Tap the view or press `H` to bring it back.
-- **Your car**: a grey Lexus LX 600 with the full-width rear light bar and plate Dubai Q 89990.
+- **Your car**: a grey Lexus LX 600, white Mercedes EQS, white Nissan Patrol, white Tesla Model Y or black Tesla Cybertruck, picked with the car button and remembered. All carry plate Dubai Q 89990. Built in `js/cars.js` and `js/props.js` from published sizes and photographs (Wikimedia Commons); small details such as wheels and badges are simplified, and the Cybertruck's rear is from descriptions, as no photo of it was found.
 - **Traffic**: cars follow, yield, stop at red lights and never overlap. Your car stops at red too (`js/signals.js`).
 - **Views**: Reality (chase camera), Map (3D aerial, tap anywhere to drive there), Calm (speed and next turn only).
 - **Navigation**: search about 6,900 places and every named street, turn-by-turn directions, speed limits, arrival time, voice guidance, rerouting.

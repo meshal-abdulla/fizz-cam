@@ -164,17 +164,17 @@ function lxDetails(p, S, hl, grey, P) {
     for (const w of S.wb) for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI, r = S.r + .075; p.push(paint(new THREE.BoxGeometry(.16, .05, .05).rotateZ(a + Math.PI / 2).translate(w * hl + Math.cos(a) * r, S.r + Math.sin(a) * r, sd * .985), grey)); }
   }
 }
+// Dubai private plate, long format: code letter, Dubai mark, number
+export const plate = (g, w, h) => {
+  g.fillStyle = '#f7f7f4'; g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 10); g.fill(); g.strokeStyle = '#15181a'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#101214'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `700 ${h * .8}px "Arial Narrow",Arial,sans-serif`; g.fillText('Q', w * .1, h * .55); g.font = `700 ${h * .8}px Arial,sans-serif`; g.fillText('89990', w * .66, h * .55, w * .6);
+  g.font = `700 ${h * .46}px Arial,sans-serif`; g.fillText('دبي', w * .26, h * .32); g.font = `700 ${h * .27}px Arial,sans-serif`; g.fillText('DUBAI', w * .26, h * .76);
+};
 export function lexusLX() {
   const m = new THREE.Mesh(vehicle('lx', { paintC: 0x666b70, roof: 0x666b70, hi: true }), propMaterial({ roughness: .3, metalness: .5, envMapIntensity: 1.25, name: 'lexus' })); m.castShadow = m.receiveShadow = true;
   const label = (w, h, x, y, z, draw) => { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); draw(c.getContext('2d'), c.width, c.height); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateY(-Math.PI / 2).translate(x, y, z), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .4, polygonOffset: true, polygonOffsetFactor: -2 })); m.add(q); };
   const text = (s, sp) => (g, w, h) => { g.fillStyle = '#e4e8ea'; g.font = `600 ${h * .9}px Arial,sans-serif`; g.textBaseline = 'middle'; [...s].forEach((ch, i) => { g.textAlign = 'center'; g.fillText(ch, w * (i + .5) / s.length * sp + w * (1 - sp) / 2, h * .55); }); };
   label(.72, .075, -2.572, .905, 0, text('LEXUS', 1)); label(.26, .05, -2.572, .8, .6, text('LX600', 1));
-  // Dubai private plate, long format: code letter, Dubai mark, number
-  const plate = (g, w, h) => {
-    g.fillStyle = '#f7f7f4'; g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 10); g.fill(); g.strokeStyle = '#15181a'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#101214'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `700 ${h * .8}px "Arial Narrow",Arial,sans-serif`; g.fillText('Q', w * .1, h * .55); g.font = `700 ${h * .8}px Arial,sans-serif`; g.fillText('89990', w * .66, h * .55, w * .6);
-    g.font = `700 ${h * .46}px Arial,sans-serif`; g.fillText('دبي', w * .26, h * .32); g.font = `700 ${h * .27}px Arial,sans-serif`; g.fillText('DUBAI', w * .26, h * .76);
-  };
   label(.52, .11, -2.58, .74, 0, plate); label(.52, .11, -2.64, .5, 0, plate); const f = m.children.at(-1); f.rotation.y = Math.PI;
   return m;
 }
